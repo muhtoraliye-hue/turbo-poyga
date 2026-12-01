@@ -99,7 +99,7 @@ function onMsg(cl, s) {
     case 'create': {
       leave(cl);
       const room = { code: newCode(), host: cl.id, members: new Map(), state: 'lobby',
-        cfg: { mode: 'race', map: 0, laps: 3, gad: 1, dur: 180, diff: 1 } };
+        cfg: { mode: 'race', map: 0, laps: 3, gad: 1, dur: 180, diff: 1, bots: 1 } };
       rooms.set(room.code, room); join(cl, room, m); break;
     }
     case 'join': {
@@ -119,13 +119,15 @@ function onMsg(cl, s) {
       if (c.gad === 0 || c.gad === 1) o.gad = c.gad;
       if ([120, 180, 300].includes(c.dur)) o.dur = c.dur;
       if ([0, 1, 2].includes(c.diff)) o.diff = c.diff;
+      if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       broadcast(r, lobbyOf(r));
     } break;
     case 'start': if (r && r.host === cl.id && r.state === 'lobby') {
-      r.state = 'play';
       const humans = [...r.members.values()];
+      if (r.cfg.bots === 0 && r.cfg.mode === 'mash' && humans.length < 2) return send(cl, { t: 'err', m: "Botsiz Motormash uchun kamida 2 o'yinchi kerak" });
+      r.state = 'play';
       const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, bot: 0 }));
-      const total = r.cfg.mode === 'mash' ? 5 : 4;
+      const total = r.cfg.bots === 0 ? humans.length : (r.cfg.mode === 'mash' ? 5 : 4);
       const used = new Set(humans.map(c => c.car));
       const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
       for (let k = 0; roster.length < total; k++) roster.push({ id: 'b' + k, name: BOT_NAMES[k], car: free[k % free.length], paint: null, bot: 1 });
