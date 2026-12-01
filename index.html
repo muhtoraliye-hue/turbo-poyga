@@ -183,6 +183,7 @@ tr.me td{background:rgba(232,50,43,.26);font-weight:800}
  #bN{width:84px;height:46px;bottom:calc(var(--sb) + 130px)}
 }
 #res button:disabled{opacity:.55}
+#lbStart:disabled{opacity:.45}
 </style>
 </head>
 <body>
@@ -607,8 +608,8 @@ function setScene(kind,map=0){
 /* ---------- small meshes ---------- */
 function sphere(col,seg=12,ring=8){const m=new MB();for(let i=0;i<ring;i++)for(let j=0;j<seg;j++){const P=(a,b)=>{const t=a/ring*PI,p=b/seg*2*PI;return[Math.sin(t)*Math.cos(p),Math.cos(t),Math.sin(t)*Math.sin(p)]};m.quad(P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1),col,[0,0,0])}return m.up()}
 const SPH={y:sphere(C('#ffe27a')),o:sphere(C('#ff7a1a')),g:sphere(C('#6b6b70')),c:sphere(C('#5ff0ff')),r:sphere(C('#ff3b30'),8,5)};
-const GCOL={missile:'#ff3b30',bolt:'#b45cff',mine:'#ff9f1a',shield:'#2ee6a6',nitro:'#39a8ff'};
-const GNAME={missile:'Raketa',bolt:"3 o'q",mine:'Mina',shield:'Qalqon',nitro:'Nitro'};
+const GCOL={missile:'#ff3b30',bolt:'#b45cff',mine:'#ff9f1a',shield:'#2ee6a6',nitro:'#39a8ff',heal:'#ff5c8a'};
+const GNAME={missile:'Raketa',bolt:"3 o'q",mine:'Mina',shield:'Qalqon',nitro:'Nitro',heal:'Aptechka'};
 const ICON={},GLOW={};
 {const w=C('#f4f8ff');
  let m=new MB();const bl=C('#1e88ff');m.cyl(0,-.45,0,.42,.9,12,bl,w);m.cyl(0,-.5,0,.45,.14,12,w);m.cyl(0,.36,0,.45,.14,12,w);m.cyl(0,.5,0,.14,.22,8,C('#9aa3ad'));ICON.nitro=m.up();
@@ -617,6 +618,7 @@ const ICON={},GLOW={};
  m=new MB();const or=C('#ff9f1a');m.oct(0,0,0,.55,or);m.cyl(0,-.08,0,.4,.16,10,C('#1a1a1e'));ICON.mine=m.up();
  m=new MB();const gr=C('#2ee6a6'),gi=C('#c8fff0');for(let k=0;k<6;k++){const a=k/6*2*PI+PI/6,b=(k+1)/6*2*PI+PI/6,P=(t,r,z)=>[Math.cos(t)*r,Math.sin(t)*r,z];
   m.hex([P(a,.38,-.1),P(a,.6,-.1),P(a,.6,.1),P(a,.38,.1),P(b,.38,-.1),P(b,.6,-.1),P(b,.6,.1),P(b,.38,.1)],gr);m.tri([0,0,0],P(a,.38,0),P(b,.38,0),gi,[0,0,-1])}ICON.shield=m.up();
+ m=new MB();const hr=C('#ff2d4b'),hw=C('#ffffff');m.box(-.5,.5,-.42,.42,-.5,.5,hw);m.box(-.34,.34,-.1,.1,-.53,.53,hr);m.box(-.1,.1,-.34,.34,-.53,.53,hr);m.box(-.53,.53,-.1,.1,-.34,.34,hr);m.box(-.53,.53,-.34,.34,-.1,.1,hr);m.box(-.34,.34,.4,.45,-.1,.1,hr);m.box(-.1,.1,.4,.45,-.34,.34,hr);ICON.heal=m.up();
  for(const k in GCOL){m=new MB();m.ring(0,0,0,1.1,1.7,24,C(GCOL[k]));GLOW[k]=m.up()}}
 const flame=(()=>{const m=new MB(),s=10,o=C('#3d8bff'),inr=C('#e2f4ff'),r0=.15,r1=.1;
  for(let i=0;i<s;i++){const a=i/s*2*PI,b=(i+1)/s*2*PI,P=(t,r,z)=>[Math.cos(t)*r,Math.sin(t)*r,z];
@@ -848,10 +850,10 @@ function aiMash(c,dt){
  c.tgtT-=dt;
  if(c.tgtT<=0||!c.tgt||c.tgt.dead){let b=null,bd=1e9;for(const o of cars){if(o===c||o.dead)continue;const d=Math.hypot(o.x-c.x,o.z-c.z)*(o===player?.8:1)*rnd(.8,1.2);if(d<bd){bd=d;b=o}}c.tgt=b;c.tgtT=rnd(2.5,4.5)}
  let gx=0,gz=0;const T=c.tgt;
- const wantP=!c.gad||(c.hp<45&&c.shield<=0);let pk=null,pd=1e9;
- if(wantP)for(const p of pickups){if(p.station&&!p.on)continue;if(p.type==='nitro'&&c.nc>=NMAX)continue;if(p.type!=='nitro'&&c.gad)continue;let d=Math.hypot(p.x-c.x,p.z-c.z);if(c.hp<45&&p.type==='shield')d*=.5;if(d<pd){pd=d;pk=p}}
+ const wantP=!c.gad||(c.hp<45&&c.shield<=0)||c.hp<60;let pk=null,pd=1e9;
+ if(wantP)for(const p of pickups){if(p.station&&!p.on)continue;if(p.type==='heal'?c.hp>=100:p.type==='nitro'?c.nc>=NMAX:!!c.gad)continue;let d=Math.hypot(p.x-c.x,p.z-c.z);if(p.type==='heal')d*=c.hp<60?.35:4;else if(c.hp<45&&p.type==='shield')d*=.5;if(d<pd){pd=d;pk=p}}
  const td=T?Math.hypot(T.x-c.x,T.z-c.z):1e9;
- if(pk&&(!c.gad||pd<td*.8)){gx=pk.x;gz=pk.z}
+ if(pk&&(!c.gad||pd<td*.8||(pk.type==='heal'&&c.hp<60))){gx=pk.x;gz=pk.z}
  else if(T){const lead=clamp(td/80,0,.8);gx=T.x+T.vx*lead;gz=T.z+T.vz*lead}
  const sp=c.vf;let des=Math.atan2(gx-c.x,gz-c.z);
  const L=Math.min(36,10+Math.abs(sp)*.5);
@@ -936,7 +938,7 @@ function fx(x,y,z,kind){fxs.push({x,y,z,kind,t:0,d:{boom:.7,big:1.3,small:.35,fl
 /* ---------- pickups ---------- */
 function hrand(a,b,c){let h=(a^Math.imul(b+1,0x9E3779B1)^Math.imul(c+7,0x85EBCA77))>>>0;h=Math.imul(h^(h>>>16),0x7feb352d)>>>0;h=Math.imul(h^(h>>>15),0x846ca68b)>>>0;h^=h>>>16;return(h>>>0)/4294967296}
 const stType=(i,n)=>randType(NET.on?hrand(NET.seed,i,n):Math.random());
-function randType(r=Math.random()){const w=race.mode==='mash'?[.26,.28,.2,.16]:[.24,.26,.2,.15];let a=0;for(const[k,t]of['missile','bolt','mine','shield'].entries()){a+=w[k];if(r<a)return t}return'nitro'}
+function randType(r=Math.random()){const T=['missile','bolt','mine','shield','heal'],w=race.mode==='mash'?[.23,.25,.17,.14,.13]:[.24,.26,.2,.15,0];let a=0;for(let k=0;k<T.length;k++){a+=w[k];if(r<a)return T[k]}return'nitro'}
 function makeStations(){
  if(race.mode==='race'){for(const f of[.1,.27,.44,.6,.77,.92]){const i=Math.round(N*f);for(const lat of[-4.2,0,4.2]){const si=pickups.length;pickups.push({i:si,n:0,x:TX[i]+RX[i]*lat,z:TZ[i]+RZ[i]*lat,ti:i,lat,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}}
  else for(const[x,z]of MST)if(!inObst(x,z,3)){const si=pickups.length;pickups.push({i:si,n:0,x,z,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}
@@ -957,8 +959,8 @@ function addCan(o){const p=Object.assign({type:'nitro',ph:Math.random()*6},o);pi
 function grabPickups(c){
  if(c.dead)return;
  for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];if(p.station&&!p.on)continue;if((p.x-c.x)**2+(p.z-c.z)**2>7.8)continue;
-  if(p.type==='nitro'){if(c.nc>=NMAX)continue;c.nc++}else{if(c.gad)continue;c.gad=p.type;c.gadT=0}
-  if(c===player){haptic('light');ding(p.type);say(GNAME[p.type]+(p.type==='nitro'?' +1':''),1,.8,p.type==='nitro'?'blue':'')}
+  if(p.type==='heal'){if(c.hp>=100)continue;c.hp=100;fx(c.x,1,c.z,'flash')}else if(p.type==='nitro'){if(c.nc>=NMAX)continue;c.nc++}else{if(c.gad)continue;c.gad=p.type;c.gadT=0}
+  if(c===player){haptic('light');ding(p.type);say(p.type==='heal'?"Jon to'ldi!":GNAME[p.type]+(p.type==='nitro'?' +1':''),1,.8,p.type==='nitro'?'blue':p.type==='heal'?'green':'')}
   if(p.station){p.on=false;p.n++;p.rt=race.mode==='mash'?6:7;if(NET.on)netSend({t:'e',k:'take',i:p.i})}else{pickups.splice(i,1);if(NET.on)netSend({t:'e',k:'takec',id:p.id})}}}
 /* ---------- skids ---------- */
 function skids(c){
@@ -1026,7 +1028,7 @@ function audioTick(){if(!AC||!eng)return;const t=AC.currentTime,on=!muted&&playe
  const sq=on&&player.slip>.22&&Math.hypot(player.vx,player.vz)>8?Math.min(1,player.slip)*.06:0;eng.ng.gain.setTargetAtTime(sq,t,.06)}
 function tone(f0,f1,d,type='square',v=.07){if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.02)}
 const beep=(f,d=.15)=>tone(f,f,d);
-function ding(t){const f={missile:700,bolt:900,mine:500,shield:1100,nitro:880}[t]||880;beep(f,.08);setTimeout(()=>beep(f*1.5,.12),80)}
+function ding(t){const f={missile:700,bolt:900,mine:500,shield:1100,nitro:880,heal:1320}[t]||880;beep(f,.08);setTimeout(()=>beep(f*1.5,.12),80)}
 function noise(f0,f1,d,v,type='bandpass'){if(!AC||muted||!noiseBuf)return;const t=AC.currentTime,s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf;
  f.type=type;f.Q.value=.8;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(f1,t+d*.6);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.04);g.gain.exponentialRampToValueAtTime(.001,t+d);
  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t);s.stop(t+d+.05)}
@@ -1263,7 +1265,7 @@ function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
 /* ---------- online ---------- */
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const BOT_USER='abrorvchch_poyga_bot',SERVER_DEFAULT='https://abrorvchch-turbo.onrender.com';
-const NET={on:false,ws:null,id:null,room:null,host:null,players:[],cfg:{mode:'race',map:0,laps:3,gad:1,dur:180,diff:1},seed:0,inGame:false,sendT:0,pingT:null,connecting:false};
+const NET={on:false,ws:null,id:null,room:null,host:null,players:[],cfg:{mode:'race',map:0,laps:3,gad:1,dur:180,diff:1,bots:1},seed:0,inGame:false,sendT:0,pingT:null,connecting:false};
 const isHost=()=>!!NET.id&&NET.id===NET.host;
 function againBtn(){const b=$('#again');if(!NET.inGame){b.disabled=false;b.textContent="Yana o'ynash";return}
  if(!isHost()){b.disabled=true;b.textContent='Xost lobbiga qaytaradi…';return}
@@ -1359,7 +1361,7 @@ function renderLobby(){
  $('#lbCodeV').textContent=NET.room;
  const P=NET.players||[];let h='';
  for(let k=0;k<4;k++){const p=P[k];h+=p?`<div class="pl"><i style="background:${esc(p.paint)}"></i><b>${esc(p.name)}</b><small>${esc(CARS[p.car]?CARS[p.car].n:'')}</small>${p.id===NET.id?'<em class="me">Siz</em>':p.id===NET.host?'<em>Xost</em>':''}</div>`
-  :`<div class="pl empty"><i></i><b>Bo'sh joy</b><small>bot o'ynaydi</small></div>`}
+  :`<div class="pl empty"><i></i><b>Bo'sh joy</b><small>${NET.cfg.bots===0?"bo'sh qoladi":"bot o'ynaydi"}</small></div>`}
  $('#lbPlayers').innerHTML=h;$('#lbCar').textContent=CARS[sel.car].n;
  const c=NET.cfg,on=(a,b)=>a===b?' class="on"':'';
  let g=`<p class="lbl">Rejim</p><div class="seg two" data-k="mode"><button data-v="race"${on(c.mode,'race')}>Poyga</button><button data-v="mash"${on(c.mode,'mash')}>Motormash</button></div>`;
@@ -1367,10 +1369,12 @@ function renderLobby(){
   <div class="row2"><div><p class="lbl">Aylanalar</p><div class="step"><button data-a="laps-">−</button><b>${c.laps}</b><button data-a="laps+">+</button></div></div>
   <div><p class="lbl">Gadjetlar</p><div class="seg two" data-k="gad"><button data-v="1"${on(c.gad,1)}>Bor</button><button data-v="0"${on(c.gad,0)}>Yo'q</button></div></div></div>`;
  else g+=`<p class="lbl">Jang vaqti</p><div class="seg" data-k="dur"><button data-v="120"${on(c.dur,120)}>2 daq</button><button data-v="180"${on(c.dur,180)}>3 daq</button><button data-v="300"${on(c.dur,300)}>5 daq</button></div>`;
- g+=`<p class="lbl">Botlar darajasi</p><div class="seg" data-k="diff"><button data-v="0"${on(c.diff,0)}>Oson</button><button data-v="1"${on(c.diff,1)}>O'rta</button><button data-v="2"${on(c.diff,2)}>Qiyin</button></div>`;
+ const bOn=c.bots!==0;g+=`<p class="lbl">Bo'sh joylarga botlar</p><div class="seg two" data-k="bots"><button data-v="1"${bOn?' class="on"':''}>Qo'shilsin</button><button data-v="0"${bOn?'':' class="on"'}>Kerak emas</button></div>`;
+ if(bOn)g+=`<p class="lbl">Botlar darajasi</p><div class="seg" data-k="diff"><button data-v="0"${on(c.diff,0)}>Oson</button><button data-v="1"${on(c.diff,1)}>O'rta</button><button data-v="2"${on(c.diff,2)}>Qiyin</button></div>`;
  const cf=$('#lbCfg');cf.innerHTML=g;cf.classList.toggle('ro',!isHost());
  $('#lbStart').classList.toggle('hide',!isHost());
- $('#lbWait').textContent=isHost()?`${P.length} ta o'yinchi. Bo'sh joylarga bot qo'shiladi.`:"Xost o'yinni boshlashini kuting…";
+ const noMash=c.bots===0&&c.mode==='mash'&&P.length<2;$('#lbStart').disabled=noMash;
+ $('#lbWait').textContent=!isHost()?"Xost o'yinni boshlashini kuting…":noMash?"Botsiz Motormash uchun kamida 2 o'yinchi kerak":c.bots===0?`${P.length} ta o'yinchi, botlarsiz.`:`${P.length} ta o'yinchi. Bo'sh joylarga bot qo'shiladi.`;
  if(NET.lobbyState==='play'&&!NET.inGame)$('#lbWait').textContent="Bu xonada o'yin ketyapti. Tugashini kuting.";
 }
 $('#lbCfg').onclick=e=>{if(!isHost())return;const b=e.target.closest('button');if(!b)return;const c=Object.assign({},NET.cfg);
