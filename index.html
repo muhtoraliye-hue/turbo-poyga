@@ -125,6 +125,24 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 td.p{font:18px "Russo One",sans-serif;width:2em}
 td small{display:block;color:var(--mute);font-weight:500;font-size:13px}
 tr.me td{background:rgba(232,50,43,.26);font-weight:800}
+.online-btn{margin-top:10px;flex:none;border:1px solid rgba(57,168,255,.6);color:#cfeaff}
+.lb input{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:#fff;font:16px "Exo 2",sans-serif;padding:0 14px;-webkit-user-select:text;user-select:text;touch-action:auto}
+.lb input:focus{outline:2px solid var(--blue)}
+.lb .row input{text-transform:uppercase;letter-spacing:.2em;font-weight:800}
+.lb .row{grid-template-columns:minmax(0,1fr) 120px;align-items:center}.lb .row .ghost{margin:0;height:46px}
+.lb>.ghost{margin-top:12px}
+.lbcode{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-radius:14px;background:rgba(57,168,255,.14);border:1px solid rgba(57,168,255,.4)}
+.lbcode span{display:block;font-size:13px;color:var(--mute)}.lbcode b{font:32px/1 "Russo One",sans-serif;letter-spacing:.12em}
+.lbcode .ghost{width:auto;margin:0;padding:0 14px;height:44px;flex:none}
+#lbPlayers{display:grid;gap:6px;margin:12px 0}
+.pl{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.06)}
+.pl i{width:16px;height:16px;border-radius:50%;grid-row:span 2}
+.pl b{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl small{grid-column:2;color:var(--mute);font-size:13px}
+.pl em{grid-column:3;grid-row:1/span 2;font-style:normal;font-size:12px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12)}
+.pl em.me{background:var(--red)}.pl.empty{opacity:.55}.pl.empty i{background:rgba(255,255,255,.2)}
+.pick.mine{margin-top:4px}.pick.mine b{font-size:19px}
+#lbCfg .lbl{margin:10px 0 5px}#lbCfg.ro{opacity:.6;pointer-events:none}
+.srv{margin-top:12px;color:var(--mute);font-size:13px}.srv summary{cursor:pointer}.srv .row{margin-top:8px}.srv input{text-transform:none!important;letter-spacing:0!important;font-weight:500!important;font-size:14px}
 #nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:#1b1b22}
 .row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;align-items:end}
 .row .ghost{height:56px}
@@ -164,6 +182,7 @@ tr.me td{background:rgba(232,50,43,.26);font-weight:800}
  #bF{width:72px;height:44px;right:calc(var(--sr) + 106px);bottom:calc(var(--sb) + 144px)}
  #bN{width:84px;height:46px;bottom:calc(var(--sb) + 130px)}
 }
+#res button:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -231,6 +250,7 @@ tr.me td{background:rgba(232,50,43,.26);font-weight:800}
     <div class="seg" id="diff"><button data-d="0">Oson</button><button data-d="1" class="on">O'rta</button><button data-d="2">Qiyin</button></div></div>
   </div>
   <button class="cta" id="go">Poygani boshlash</button>
+  <button class="ghost online-btn" id="goOnline">Do'stlar bilan online (4 kishi)</button>
   <p class="help" id="help">← → rul, ↑ gaz, ↓ tormoz, Space drift, N nitro, F qurol, R qaytish, P pauza</p>
  </div>
 </div>
@@ -251,6 +271,30 @@ tr.me td{background:rgba(232,50,43,.26);font-weight:800}
   <p class="sub" id="rs"></p>
   <table id="rtab"></table>
   <div class="row"><button class="cta" id="again">Yana o'ynash</button><button class="ghost" id="tomenu">Menyu</button></div>
+ </div>
+</div>
+
+<div id="lobby" class="ov mid hide">
+ <div class="sheet board lb">
+  <h2>Online o'yin</h2>
+  <p class="sub" id="lbStatus">Serverga ulanmoqda…</p>
+  <div id="lbJoin">
+   <p class="lbl">Ismingiz</p>
+   <input id="lbName" maxlength="16" autocomplete="off">
+   <button class="cta" id="lbCreate">Yangi xona ochish</button>
+   <p class="lbl">Yoki do'stingiz xonasiga kiring</p>
+   <div class="row"><input id="lbCode" placeholder="Xona kodi" maxlength="4" autocomplete="off" autocapitalize="characters"><button class="ghost" id="lbEnter">Kirish</button></div>
+  </div>
+  <div id="lbRoom" class="hide">
+   <div class="lbcode"><div><span>Xona kodi</span><b id="lbCodeV">----</b></div><button class="ghost" id="lbInvite">Do'stlarni chaqirish</button></div>
+   <div id="lbPlayers"></div>
+   <div class="pick mine"><button class="arrow" id="lbCarP" aria-label="Oldingi mashina">‹</button><div><b id="lbCar"></b><span>Mening mashinam</span></div><button class="arrow" id="lbCarN" aria-label="Keyingi mashina">›</button></div>
+   <div id="lbCfg"></div>
+   <button class="cta" id="lbStart">O'yinni boshlash</button>
+   <p class="help" id="lbWait"></p>
+  </div>
+  <button class="ghost" id="lbBack">Chiqish</button>
+  <details class="srv"><summary>Server sozlamasi</summary><div class="row"><input id="lbSrv" autocomplete="off"><button class="ghost" id="lbSrvSave">Saqlash</button></div></details>
  </div>
 </div>
 
@@ -674,11 +718,13 @@ const sel={car:0,paint:CARS[0].c,mode:'race',map:0};
 let muted=false,nitroReq=false,fireReq=false;
 let bestDrift=0;try{bestDrift=+localStorage.getItem('tp_bestdrift')||0}catch(_){}
 
+let carSeq=0;
 function mkCar(ci,paint,name,ai,slot){
  const d=CARS[ci],i=W(N-6-slot*5),lat=slot%2?3.2:-3.2;
  return{d,ci,paint,name,ai,auto:false,mesh:buildCar(d,paint),wheel:wheelMesh(d.r),
   x:TX[i]+RX[i]*lat,z:TZ[i]+RZ[i]*lat,y:0,vy:0,h:ANG[i],vx:0,vz:0,vf:0,vl:0,steer:0,roll:0,pitch:0,slip:0,spin:0,stun:0,
   ti:i,lat,laps:-1,maxLap:-1,prog:-N+i,fin:false,ftime:0,place:0,best:Infinity,lapStart:0,
+  id:'L'+(++carSeq),local:true,remote:false,net:null,isBot:!!ai,
   ctl:{thr:0,brk:0,st:0,hb:0},skill:1,lane:lat,lane0:lat,ph:Math.random()*6,stuck:0,wrong:0,
   nc:1,nt:0,sk:[null,null],gad:null,gadT:0,shield:0,hp:100,dead:false,respT:0,kills:0,deaths:0,tgt:null,tgtT:0,rev:0,ramT:0}}
 function freeCar(c){if(c&&c.mesh)gl.deleteBuffer(c.mesh.b)}
@@ -744,23 +790,23 @@ function arena(c){
 }
 function collide(){
  for(let a=0;a<cars.length;a++)for(let b=a+1;b<cars.length;b++){const A=cars[a],B=cars[b];
-  if(A.dead||B.dead||Math.abs(A.x-B.x)>7||Math.abs(A.z-B.z)>7)continue;
-  let done=false;
+  if(A.dead||B.dead||(A.remote&&B.remote)||Math.abs(A.x-B.x)>7||Math.abs(A.z-B.z)>7)continue;
+  let done=false;const wa=A.remote?0:B.remote?2:1,wb=B.remote?0:A.remote?2:1;
   for(const oa of[-1.15,1.15])for(const ob of[-1.15,1.15]){
    const ax=A.x+Math.sin(A.h)*oa,az=A.z+Math.cos(A.h)*oa,bx=B.x+Math.sin(B.h)*ob,bz=B.z+Math.cos(B.h)*ob;
    let nx=bx-ax,nz=bz-az;const d=Math.hypot(nx,nz);if(d>=2.15||d<1e-4)continue;
-   nx/=d;nz/=d;const pen=(2.15-d)/2;A.x-=nx*pen;A.z-=nz*pen;B.x+=nx*pen;B.z+=nz*pen;
+   nx/=d;nz/=d;const pen=(2.15-d)/2;A.x-=nx*pen*wa;A.z-=nz*pen*wa;B.x+=nx*pen*wb;B.z+=nz*pen*wb;
    const va=A.vx*nx+A.vz*nz,vb=-(B.vx*nx+B.vz*nz),rv=(B.vx-A.vx)*nx+(B.vz-A.vz)*nz;
-   if(rv<0){const j=-1.25*rv/2;A.vx-=nx*j;A.vz-=nz*j;B.vx+=nx*j;B.vz+=nz*j;if((A===player||B===player)&&-rv>5)thump(-rv);
+   if(rv<0){const j=-1.25*rv/2;A.vx-=nx*j*wa;A.vz-=nz*j*wa;B.vx+=nx*j*wb;B.vz+=nz*j*wb;if((A===player||B===player)&&-rv>5)thump(-rv);
     if(race.mode==='mash'&&!done&&-rv>8){done=true;if(A.ramT<=0&&B.ramT<=0){A.ramT=B.ramT=.4;
-     const dB=Math.max(0,va-6)*1.7,dA=Math.max(0,vb-6)*1.7;if(dB>2)damage(B,A,dB,'ram');if(dA>2)damage(A,B,dA,'ram')}}}}}
+     const dB=Math.max(0,va-6)*1.7,dA=Math.max(0,vb-6)*1.7;if(dB>2&&!B.remote)damage(B,A,dB,'ram');if(dA>2&&!A.remote)damage(A,B,dA,'ram')}}}}}
 }
 function lapCross(c,d){
  c.laps+=d;
  if(d<0||c.laps<=c.maxLap)return;
  c.maxLap=c.laps;
  if(c.laps>=1){const lt=race.t-c.lapStart;c.lapStart=race.t;c.best=Math.min(c.best,lt)}
- if(c.laps>=race.laps&&!c.fin){c.fin=true;c.ftime=race.t;c.place=++race.done;if(c.ai)c.skill*=.8;if(c===player)finishPlayer()}
+ if(c.laps>=race.laps&&!c.fin){c.fin=true;c.ftime=race.t;c.place=++race.done;if(c.ai)c.skill*=.8;if(NET.on)netSend({t:'e',k:'fin',id:c.id,time:+c.ftime.toFixed(3),best:isFinite(c.best)?+c.best.toFixed(3):0});if(c===player)finishPlayer()}
  else if(c===player&&c.laps>=1){say(c.laps===race.laps-1?"Oxirgi aylana!":`${c.laps+1}-aylana`,1);beep(660,.12)}
 }
 function respawn(c){
@@ -790,7 +836,7 @@ function aiCtl(c,dt){
  if(c.ai&&!c.fin&&c.nc>0&&c.nt<=0&&sp>30&&VS[W(c.ti+30)]>=VMAX-.5&&VS[W(c.ti+70)]>=VMAX-.5&&Math.random()<dt*[.08,.2,.5][race.diff])useNitro(c);
  if(c.ai&&!c.fin)aiGad(c,dt);
  const prof=c.nt>0?VSN:VS;
- let rb=1;if(c.ai&&player&&!player.fin){const gap=(c.prog-player.prog)*DS;rb=clamp(1-gap/2500,.91,1.05)}
+ let rb=1;if(c.ai&&player&&!player.fin&&!NET.on){const gap=(c.prog-player.prog)*DS;rb=clamp(1-gap/2500,.91,1.05)}
  let vt=Math.min(prof[W(c.ti+1)]*Math.min(1.03,c.skill*rb),prof[W(c.ti+1)]);
  if(blocked&&blocked.o.vf<sp)vt=Math.min(vt,blocked.o.vf+(blocked.fw-4)*.8);
  if(Math.abs(alpha)>1.2)vt=Math.min(vt,12);
@@ -837,16 +883,23 @@ function pickTarget(c){
  return best}
 function fire(c){
  const g=c.gad;if(!g)return;c.gad=null;c.gadT=0;
- const s=Math.sin(c.h),k=Math.cos(c.h),R=race.mode==='race';
- if(g==='missile'){projs.push({type:'missile',x:c.x+s*3,z:c.z+k*3,h:c.h,v:R?88:76,life:R?5:4.5,owner:c,target:pickTarget(c),ti:c.ti,lat:c.lat,turn:R?5:2.7});snd('launch',c)}
- else if(g==='bolt'){for(const d of[-.06,0,.06])projs.push({type:'bolt',x:c.x+s*2.8,z:c.z+k*2.8,h:c.h+d,v:125,life:.95,owner:c,ti:c.ti,lat:c.lat});snd('zap',c)}
- else if(g==='mine'){const m={x:c.x-s*3.4,z:c.z-k*3.4,owner:c,arm:.5,age:0,life:R?40:45,ph:Math.random()*6};if(R){m.ti=c.ti;m.lat=c.lat}mines.push(m);if(mines.length>14)mines.shift();snd('click',c)}
- else if(g==='shield'){c.shield=6;snd('shield',c)}
+ const pid=c.id+':'+(++gadSeq),tg=g==='missile'?pickTarget(c):null,o={x:c.x,z:c.z,h:c.h,ti:c.ti,lat:c.lat};
+ spawnGad(c,g,pid,tg,o);
+ if(NET.on)netSend({t:'e',k:'fire',by:c.id,g,pid,tg:tg?tg.id:null,x:+o.x.toFixed(2),z:+o.z.toFixed(2),h:+o.h.toFixed(3),ti:o.ti,lat:+(o.lat||0).toFixed(2)});
  if(c===player&&g!=='shield')say(GNAME[g]+'!',1,.7,'red');else if(c===player)say('Qalqon!',1,.8,'green');
 }
+let gadSeq=0;
+function spawnGad(c,g,pid,tg,o){
+ const s=Math.sin(o.h),k=Math.cos(o.h),R=race.mode==='race';
+ if(g==='missile'){projs.push({id:pid,type:'missile',x:o.x+s*3,z:o.z+k*3,h:o.h,v:R?88:76,life:R?5:4.5,owner:c,target:tg,ti:o.ti,lat:o.lat,turn:R?5:2.7});snd('launch',c)}
+ else if(g==='bolt'){[-.06,0,.06].forEach((d,j)=>projs.push({id:pid+'abc'[j],type:'bolt',x:o.x+s*2.8,z:o.z+k*2.8,h:o.h+d,v:125,life:.95,owner:c,ti:o.ti,lat:o.lat}));snd('zap',c)}
+ else if(g==='mine'){const m={id:pid,x:o.x-s*3.4,z:o.z-k*3.4,owner:c,arm:.5,age:0,life:R?40:45,ph:Math.random()*6};if(R){m.ti=o.ti;m.lat=o.lat}mines.push(m);if(mines.length>14)mines.shift();snd('click',c)}
+ else if(g==='shield'){c.shield=6;snd('shield',c)}
+}
 const HIT={missile:{k:.25,spin:6,hop:7,stun:1.1,dmg:45},mine:{k:.3,spin:5,hop:8,stun:1,dmg:40},bolt:{k:.72,spin:2.4,hop:2.4,stun:.4,dmg:16}};
-function hitCar(c,by,kind,x,z){
- if(c.dead)return;
+function hitCar(c,by,kind,x,z,pid){
+ if(c.dead||c.remote)return;
+ if(NET.on)netSend({t:'e',k:'hit',v:c.id,b:by?by.id:null,kind,x:+x.toFixed(2),z:+z.toFixed(2),pid,sh:c.shield>0?1:0});
  if(c.shield>0){fx(c.x,1,c.z,'flash');if(c===player)say('Qalqon saqladi!',1,.8,'green');return}
  const H=HIT[kind],M=race.mode==='mash'?.75:1;
  c.vx*=1-(1-H.k)*M;c.vz*=1-(1-H.k)*M;c.spin=(Math.random()<.5?-1:1)*H.spin*M;c.vy=H.hop*M;c.y=Math.max(c.y,.01);c.stun=H.stun*M;
@@ -854,11 +907,13 @@ function hitCar(c,by,kind,x,z){
  if(c===player){shake=.7;haptic('heavy');say(GNAME[kind]+' tegdi!',1,.9,'red')}else if(by===player)feed(`${c.name}ga tegdi`);
  if(race.mode==='mash')damage(c,by,H.dmg,kind);
 }
-function damage(c,by,d,kind){if(c.dead)return;if(c.shield>0&&kind==='ram')return;c.hp-=d;if(c.hp<=0)wreck(c,by)}
+function damage(c,by,d,kind){if(c.dead||c.remote)return;if(c.shield>0&&kind==='ram')return;c.hp-=d;if(c.hp<=0)wreck(c,by)}
 function wreck(c,by){
- c.dead=true;c.hp=0;c.respT=2.6;c.deaths++;c.gad=null;fx(c.x,1,c.z,'big');snd('boom',c,1.6);
+ c.respT=2.6;c.gad=null;if(NET.on)netSend({t:'e',k:'wreck',v:c.id,b:by?by.id:null});applyWreck(c,by)}
+function applyWreck(c,by){
+ c.dead=true;c.hp=0;c.deaths++;fx(c.x,1,c.z,'big');snd('boom',c,1.6);
  if(by&&by!==c)by.kills++;
- feed(by&&by!==c?`${by.name} → ${c.name}`:`${c.name} o'zini portlatdi`);
+ feed(by&&by!==c?`${by.name} → ${c.name}`:`${c.name} portladi`);
  if(c===player){haptic('heavy');say('Portladingiz!',0,1.6,'red')}else if(by===player)say(`${c.name}ni portlatdingiz!`,1,1.3,'green');
 }
 function updProj(dt){
@@ -871,37 +926,40 @@ function updProj(dt){
   let dead=p.life<=0,hit=false;
   if(race.mode==='race'){let b=1e12,bi=p.ti;for(let k=-10;k<=10;k++){const j=W(p.ti+k),d=(p.x-TX[j])**2+(p.z-TZ[j])**2;if(d<b){b=d;bi=j}}p.ti=bi;p.lat=(p.x-TX[bi])*RX[bi]+(p.z-TZ[bi])*RZ[bi];if(Math.abs(p.lat)>WALL)dead=true}
   else if(inObst(p.x,p.z,.2))dead=true;
-  for(const c of cars){if(c===p.owner||c.dead)continue;if((c.x-p.x)**2+(c.z-p.z)**2<(p.type==='bolt'?3.4:6)){hitCar(c,p.owner,p.type,p.x,p.z);dead=true;hit=true;break}}
+  for(const c of cars){if(c===p.owner||c.dead||c.remote)continue;if((c.x-p.x)**2+(c.z-p.z)**2<(p.type==='bolt'?3.4:6)){hitCar(c,p.owner,p.type,p.x,p.z,p.id);dead=true;hit=true;break}}
   if(dead){if(!hit&&p.type==='missile'){fx(p.x,1,p.z,'small');snd('hit',p)}projs.splice(i,1)}}
  for(let i=mines.length-1;i>=0;i--){const m=mines[i];m.arm-=dt;m.age+=dt;m.life-=dt;if(m.life<=0){mines.splice(i,1);continue}if(m.arm>0)continue;
-  for(const c of cars){if(c.dead||(c===m.owner&&m.age<2))continue;if((c.x-m.x)**2+(c.z-m.z)**2<6.2){hitCar(c,m.owner,'mine',m.x,m.z);mines.splice(i,1);break}}}
+  for(const c of cars){if(c.dead||c.remote||(c===m.owner&&m.age<2))continue;if((c.x-m.x)**2+(c.z-m.z)**2<6.2){hitCar(c,m.owner,'mine',m.x,m.z,m.id);mines.splice(i,1);break}}}
 }
 function fx(x,y,z,kind){fxs.push({x,y,z,kind,t:0,d:{boom:.7,big:1.3,small:.35,flash:.4}[kind]});if(fxs.length>40)fxs.shift();
  if(player&&kind!=='flash'){const d=Math.hypot(player.x-x,player.z-z);if(d<40)shake=Math.max(shake,(kind==='big'?.8:.4)*(1-d/40))}}
 /* ---------- pickups ---------- */
-function randType(){const r=Math.random(),w=race.mode==='mash'?[.26,.28,.2,.16]:[.24,.26,.2,.15];let a=0;for(const[k,t]of['missile','bolt','mine','shield'].entries()){a+=w[k];if(r<a)return t}return'nitro'}
+function hrand(a,b,c){let h=(a^Math.imul(b+1,0x9E3779B1)^Math.imul(c+7,0x85EBCA77))>>>0;h=Math.imul(h^(h>>>16),0x7feb352d)>>>0;h=Math.imul(h^(h>>>15),0x846ca68b)>>>0;h^=h>>>16;return(h>>>0)/4294967296}
+const stType=(i,n)=>randType(NET.on?hrand(NET.seed,i,n):Math.random());
+function randType(r=Math.random()){const w=race.mode==='mash'?[.26,.28,.2,.16]:[.24,.26,.2,.15];let a=0;for(const[k,t]of['missile','bolt','mine','shield'].entries()){a+=w[k];if(r<a)return t}return'nitro'}
 function makeStations(){
- if(race.mode==='race'){for(const f of[.1,.27,.44,.6,.77,.92]){const i=Math.round(N*f);for(const lat of[-4.2,0,4.2])pickups.push({x:TX[i]+RX[i]*lat,z:TZ[i]+RZ[i]*lat,ti:i,lat,type:randType(),station:true,on:true,rt:0,ph:Math.random()*6})}}
- else for(const[x,z]of MST)if(!inObst(x,z,3))pickups.push({x,z,type:randType(),station:true,on:true,rt:0,ph:Math.random()*6})}
-function updStations(dt){for(const p of pickups)if(p.station&&!p.on){p.rt-=dt;if(p.rt<=0){p.on=true;p.type=randType()}}}
+ if(race.mode==='race'){for(const f of[.1,.27,.44,.6,.77,.92]){const i=Math.round(N*f);for(const lat of[-4.2,0,4.2]){const si=pickups.length;pickups.push({i:si,n:0,x:TX[i]+RX[i]*lat,z:TZ[i]+RZ[i]*lat,ti:i,lat,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}}
+ else for(const[x,z]of MST)if(!inObst(x,z,3)){const si=pickups.length;pickups.push({i:si,n:0,x,z,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}
+function updStations(dt){for(const p of pickups)if(p.station&&!p.on){p.rt-=dt;if(p.rt<=0){p.on=true;p.type=stType(p.i,p.n)}}}
 function useNitro(c){
  if(c.nc<=0||c.nt>0||c.dead)return false;
  c.nc--;c.nt=NTIME;
  if(c===player){whoosh();say('Nitro!',1,.9,'blue')}
- dropPickup(c);return true}
+ const can=dropPickup(c);if(NET.on&&can)netSend({t:'e',k:'nitro',by:c.id,id:can.id,x:+can.x.toFixed(2),z:+can.z.toFixed(2),ti:can.ti,lat:can.lat==null?null:+can.lat.toFixed(2)});return true}
 function dropPickup(c){
  let x,z,ti,lat;
  if(race.mode==='drift'){for(let t=0;t<30;t++){x=rnd(-AHX+14,AHX-14);z=rnd(-AHZ+12,AHZ-12);if(ISL.every(([ix,iz,r])=>Math.hypot(x-ix,z-iz)>r+6)&&Math.hypot(x-c.x,z-c.z)>40)break}}
  else if(race.mode==='mash'){for(let t=0;t<40;t++){x=rnd(-MH+12,MH-12);z=rnd(-MH+12,MH-12);if(!inObst(x,z,4)&&Math.hypot(x-c.x,z-c.z)>50)break}}
  else{ti=W(c.ti+Math.round(rnd(200,450)/DS));lat=rnd(-(HW-2),HW-2);x=TX[ti]+RX[ti]*lat;z=TZ[ti]+RZ[ti]*lat}
- pickups.push({x,z,ti,lat,type:'nitro',ph:Math.random()*6});
- const loose=pickups.filter(p=>!p.station);if(loose.length>8)pickups.splice(pickups.indexOf(loose[0]),1)}
+ return addCan({id:c.id+':n'+(++gadSeq),x,z,ti,lat})}
+function addCan(o){const p=Object.assign({type:'nitro',ph:Math.random()*6},o);pickups.push(p);
+ const loose=pickups.filter(q=>!q.station);if(loose.length>8)pickups.splice(pickups.indexOf(loose[0]),1);return p}
 function grabPickups(c){
  if(c.dead)return;
  for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];if(p.station&&!p.on)continue;if((p.x-c.x)**2+(p.z-c.z)**2>7.8)continue;
   if(p.type==='nitro'){if(c.nc>=NMAX)continue;c.nc++}else{if(c.gad)continue;c.gad=p.type;c.gadT=0}
   if(c===player){haptic('light');ding(p.type);say(GNAME[p.type]+(p.type==='nitro'?' +1':''),1,.8,p.type==='nitro'?'blue':'')}
-  if(p.station){p.on=false;p.rt=race.mode==='mash'?6:7}else pickups.splice(i,1)}}
+  if(p.station){p.on=false;p.n++;p.rt=race.mode==='mash'?6:7;if(NET.on)netSend({t:'e',k:'take',i:p.i})}else{pickups.splice(i,1);if(NET.on)netSend({t:'e',k:'takec',id:p.id})}}}
 /* ---------- skids ---------- */
 function skids(c){
  const sp=Math.hypot(c.vx,c.vz),on=!c.dead&&c.y<.2&&sp>5&&(c.slip>.2||c.ctl.hb&&sp>4||c.ctl.brk&&c.vf>22);
@@ -986,7 +1044,7 @@ function say(t,small,dur=1.4,cls=''){if(msg.textContent!==t){msg.textContent=t;m
 function feed(t){const d=document.createElement('div');d.textContent=t;feedEl.prepend(d);while(feedEl.children.length>3)feedEl.lastChild.remove();setTimeout(()=>d.remove(),3500)}
 const fmt=t=>{if(!isFinite(t))return'–';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)};
 const fmtS=t=>{t=Math.max(0,Math.ceil(t));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
-const rankKey=c=>c.fin?1e9-c.place:c.prog;
+const rankKey=c=>c.fin?1e9-c.ftime:c.prog;
 const order=()=>race.mode==='mash'?[...cars].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths):[...cars].sort((a,b)=>rankKey(b)-rankKey(a));
 const mini=$('#mini'),mx=mini.getContext('2d');let mapImg=null,mapS=0,mapMode='',mapT=null;
 function mapSetup(){const s=mini.clientWidth,d=Math.min(devicePixelRatio||1,2),px=Math.round(s*d),key=race.mode+scene.map;if(!s||(px===mapS&&mapMode===key))return;mapS=px;mapMode=key;mini.width=mini.height=px;
@@ -1026,7 +1084,7 @@ function hud(dt){
 }
 
 /* ---------- flow ---------- */
-function stepCommon(dt){updProj(dt);updStations(dt);for(const c of cars){grabPickups(c);skids(c)}}
+function stepCommon(dt){updProj(dt);updStations(dt);for(const c of cars){if(!c.remote)grabPickups(c);skids(c)}}
 function countdown(dt){race.cd+=dt;const n=3-Math.floor(race.cd);
  if(n!==race.lastN&&n>0){race.lastN=n;say(String(n));beep(440,.14)}
  if(race.cd>=3){race.state='run';race.t=0;say(race.mode==='mash'?'Jang!':'Ketdik!',0,1);beep(880,.35)}}
@@ -1038,47 +1096,49 @@ function step(dt){
  if(race.mode==='mash'){
   if(go){race.left-=dt;if(race.left<=0&&race.state==='run'){endMash();return}playerActs()}else{nitroReq=fireReq=false}
   for(const c of cars){
+   if(c.remote){netSmooth(c,dt);continue}
    if(c.dead){c.respT-=dt;if(c.respT<=0&&go){c.dead=false;c.hp=100;c.shield=2.5;c.nc=Math.max(c.nc,1);respawn(c)}continue}
    if(!go){c.ctl.thr=c.ctl.brk=c.ctl.st=c.ctl.hb=0;c.vx=c.vz=0}else if(c.ai)aiMash(c,dt);else playerCtl(c);
    phys(c,dt)}
   collide();
-  for(const c of cars)if(!c.dead){const h=obstPush(c,1.6);if(h>6&&c===player)thump(h)}
+  for(const c of cars)if(!c.dead&&!c.remote){const h=obstPush(c,1.6);if(h>6&&c===player)thump(h)}
   stepCommon(dt);return}
  if(go&&!player.fin)playerActs();else{nitroReq=fireReq=false}
  for(const c of cars){
+  if(c.remote){netSmooth(c,dt);continue}
   if(!go){c.ctl.thr=c.ctl.brk=c.ctl.st=c.ctl.hb=0;c.vx=c.vz=0}
   else if(c.ai||c.auto)aiCtl(c,dt);else playerCtl(c);
   phys(c,dt)}
  collide();
- for(const c of cars){trackPos(c);walls(c);
+ for(const c of cars){if(c.remote){trackLite(c);continue}trackPos(c);walls(c);
   if(go){c.stuck=Math.abs(c.vf)<1.5&&c.stun<=0?c.stuck+dt:0;if(c.stuck>2.5&&(c.ai||c.auto))respawn(c);
    if(c===player){const back=Math.cos(wrapA(c.h-ANG[c.ti]))<-.25&&Math.abs(c.vf)>3&&c.stun<=0;c.wrong=back?c.wrong+dt:0}}}
  stepCommon(dt);
 }
-function finishPlayer(){player.auto=true;race.state='done';document.body.classList.remove('racing');ptr.clear();syncPad();say(player.place===1?"G'alaba!":`${player.place}-o'rin`,0,2.2);beep(988,.4);
+function finishPlayer(){againBtn();player.auto=true;race.state='done';document.body.classList.remove('racing');ptr.clear();syncPad();say(player.place===1?"G'alaba!":`${player.place}-o'rin`,0,2.2);beep(988,.4);
  setTimeout(()=>{if(race.state==='done'){showResults();$('#res').classList.remove('hide')}},1600)}
-function endMash(){race.state='done';document.body.classList.remove('racing');ptr.clear();syncPad();const p=order().indexOf(player)+1;say(p===1?"G'alaba!":'Vaqt tugadi',0,2);beep(988,.4);
+function endMash(){againBtn();race.state='done';document.body.classList.remove('racing');ptr.clear();syncPad();const p=order().indexOf(player)+1;say(p===1?"G'alaba!":'Vaqt tugadi',0,2);beep(988,.4);
  setTimeout(()=>{if(race.state==='done'){showResults();$('#res').classList.remove('hide')}},1400)}
 function showResults(){
  const o=order(),p=o.indexOf(player)+1;
  $('#rt').textContent=p===1?"1-o'rin, g'alaba!":`${p}-o'rin`;
  if(race.mode==='mash'){$('#rs').textContent=`Siz ${player.kills} ta raqibni portlatdingiz, ${player.deaths} marta portladingiz`;
-  $('#rtab').innerHTML=o.map((c,i)=>`<tr class="${c===player?'me':''}"><td class="p">${i+1}</td><td>${c.name}${c.ai?' (bot)':''}<small>${c.d.n}</small></td><td class="n">Portlatdi ${c.kills}<small>Portladi ${c.deaths}</small></td></tr>`).join('');return}
+  $('#rtab').innerHTML=o.map((c,i)=>`<tr class="${c===player?'me':''}"><td class="p">${i+1}</td><td>${esc(c.name)}${c.isBot?' (bot)':''}<small>${c.d.n}</small></td><td class="n">Portlatdi ${c.kills}<small>Portladi ${c.deaths}</small></td></tr>`).join('');return}
  $('#rs').textContent=`Vaqtingiz ${fmt(player.ftime)}, eng yaxshi aylana ${fmt(player.best)}`;
- $('#rtab').innerHTML=o.map((c,i)=>`<tr class="${c===player?'me':''}"><td class="p">${i+1}</td><td>${c.name}${c.ai?' (bot)':''}<small>${c.d.n}</small></td><td class="n">${c.fin?fmt(c.ftime):`${clamp(c.maxLap+1,1,race.laps)}/${race.laps} aylanada`}<small>eng yaxshi ${fmt(c.best)}</small></td></tr>`).join('');
+ $('#rtab').innerHTML=o.map((c,i)=>`<tr class="${c===player?'me':''}"><td class="p">${i+1}</td><td>${esc(c.name)}${c.isBot?' (bot)':''}<small>${c.d.n}</small></td><td class="n">${c.fin?fmt(c.ftime):`${clamp(c.maxLap+1,1,race.laps)}/${race.laps} aylanada`}<small>eng yaxshi ${fmt(c.best)}</small></td></tr>`).join('');
 }
 setInterval(()=>{if(!$('#res').classList.contains('hide')&&race.mode==='race')showResults()},500);
 function resetWorld(){cars.forEach(freeCar);cars=[];pickups=[];projs=[];mines=[];fxs=[];clearSkids();feedEl.innerHTML='';tagsEl.innerHTML=''}
 function botCars(n){const used=[sel.paint.toLowerCase()];
  return CARS.map((_,i)=>i).filter(i=>i!==sel.car).sort(()=>Math.random()-.5).slice(0,n).map((ci,k)=>{let p=CARS[ci].c;if(used.includes(p.toLowerCase()))p=PAINTS.find(q=>!used.includes(q.toLowerCase()));used.push(p.toLowerCase());
   const c=mkCar(ci,p,BOTS[k],true,k%4);c.skill=[.8,.88,.985][race.diff]+(1-k)*.012;return c})}
-function beginHud(){for(const id of['#menu','#res','#pause'])$(id).classList.add('hide');
+function beginHud(){for(const id of['#menu','#res','#pause','#lobby'])$(id).classList.add('hide');
  $('#hud').classList.remove('hide');document.body.classList.add('racing');ptr.clear();syncPad();nitroReq=fireReq=false;
  dr.innerHTML='';msg.textContent='';const M=race.mode;
  $('#hk1').textContent=M==='drift'?'Ochko':"O'rin";$('#hk2').textContent=M==='drift'?'Eng yaxshi':M==='mash'?'Portlatdi':'Aylana';
  $('#hPos').classList.toggle('big',M!=='drift');mapMode='';
  document.body.classList.toggle('mash',M==='mash');document.body.classList.toggle('gadgets',M==='mash'||(M==='race'&&race.gad));
- if(M==='mash')tagsEl.innerHTML=cars.filter(c=>c.ai).map(c=>`<div class="tag" data-n="${c.name}"><span>${c.name}</span><i><b></b></i></div>`).join('');
+ if(M==='mash')tagsEl.innerHTML=cars.filter(c=>c!==player).map(c=>`<div class="tag" data-id="${esc(c.id)}"><span>${esc(c.name)}</span><i><b></b></i></div>`).join('');
  cam.yaw=player.h;
  if(TGv('8.0')&&innerWidth>innerHeight)tgTry(()=>TG.lockOrientation());
 }
@@ -1110,13 +1170,15 @@ const start=()=>sel.mode==='drift'?startDrift():sel.mode==='mash'?startMash():st
 function toMenu(){if(TGv('8.0'))tgTry(()=>TG.unlockOrientation());resetWorld();player=null;race.state='menu';
  for(const id of['#res','#pause','#hud'])$(id).classList.add('hide');$('#menu').classList.remove('hide');document.body.classList.remove('racing','mash','gadgets');msg.textContent='';dr.innerHTML='';refreshMenu()}
 function togglePause(){
+ if(NET.inGame&&race.state!=='menu'){const P=$('#pause');if(P.classList.contains('hide')){$('#ps').textContent="Online o'yinda vaqt to'xtamaydi.";$('#restart').classList.add('hide');P.classList.remove('hide')}else P.classList.add('hide');return}
+ $('#restart').classList.remove('hide');
  if(race.state==='run'||race.state==='count'){race.prev=race.state;race.state='pause';ptr.clear();syncPad();
   $('#ps').textContent=race.mode==='drift'?`Ochko ${fmtN(race.ds.total)}, eng yaxshi drift ${fmtN(race.ds.best)}, rekord ${fmtN(bestDrift)}`:race.mode==='mash'?`Portlatdingiz ${player.kills}, portladingiz ${player.deaths}`:'';
   $('#pause').classList.remove('hide')}
  else if(race.state==='pause'){race.state=race.prev;$('#pause').classList.add('hide')}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(race.state==='run'||race.state==='count'))togglePause()});
-$('#bP').onclick=togglePause;$('#resume').onclick=togglePause;$('#restart').onclick=()=>{sel.mode=race.mode;start()};$('#quit').onclick=toMenu;
-$('#again').onclick=()=>{sel.mode=race.mode;start()};$('#tomenu').onclick=toMenu;$('#go').onclick=start;
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!NET.inGame&&(race.state==='run'||race.state==='count'))togglePause()});
+$('#bP').onclick=togglePause;$('#resume').onclick=togglePause;$('#restart').onclick=()=>{sel.mode=race.mode;start()};$('#quit').onclick=()=>{if(NET.inGame)netLeave();toMenu()};
+$('#again').onclick=()=>{if(NET.inGame){if(isHost()&&!$('#again').disabled)netSend({t:'back'});return}sel.mode=race.mode;start()};$('#tomenu').onclick=()=>{if(NET.inGame)netLeave();toMenu()};$('#go').onclick=start;
 $('#bRs').onclick=()=>{if(player&&!player.fin&&!player.dead&&race.state==='run')respawn(player)};
 $('#bM').onclick=()=>{muted=!muted;$('#sndp').setAttribute('d',muted?'M3 9h4l5-4v14l-5-4H3zM15 9l1.4-1.4L19 10.2l2.6-2.6L23 9l-2.6 2.6L23 14.2l-1.4 1.4-2.6-2.6-2.6 2.6L15 14.2l2.6-2.6z':'M3 9h4l5-4v14l-5-4H3zM15 8a5 5 0 0 1 0 8l-1.4-1.4a3 3 0 0 0 0-5.2zM17.5 5a9 9 0 0 1 0 14l-1.4-1.4a7 7 0 0 0 0-11.2z')};
 $('#prev').onclick=()=>setCar(sel.car-1);$('#next').onclick=()=>setCar(sel.car+1);
@@ -1189,16 +1251,155 @@ function render(dt){
   draw(SPH.y,M4.mul(M4.tr(f.x,f.y,f.z),M4.sc(...Array(3).fill((.8+u*3.5)*big))),1-u,1);
   if(u>.25)draw(SPH.g,M4.mul(M4.tr(f.x,f.y+u*5*big,f.z),M4.sc(...Array(3).fill((1+u*3)*big))),.45*(1-u),0)}
  gl.depthMask(true);gl.disable(gl.BLEND);
- if(race.mode==='mash'&&race.state!=='menu')for(const el of tagsEl.children){const c=cars.find(o=>o.name===el.dataset.n);const q=c&&!c.dead&&project(c.x,2.6+c.y,c.z);
+ if(race.mode==='mash'&&race.state!=='menu')for(const el of tagsEl.children){const c=cars.find(o=>o.id===el.dataset.id);const q=c&&!c.dead&&project(c.x,2.6+c.y,c.z);
   if(!q||q[2]>160){el.style.display='none';continue}el.style.display='';el.style.transform=`translate(${q[0].toFixed(1)}px,${q[1].toFixed(1)}px) translate(-50%,-100%)`;el.querySelector('b').style.width=Math.max(0,c.hp)+'%'}
 }
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.05,(now-last)/1000);last=now;
  const run=race.state==='count'||race.state==='run'||(race.state==='done'&&race.mode==='race');
  if(run){acc+=dt;let n=0;while(acc>=STEP&&n<12){step(STEP);acc-=STEP;n++}}else acc=0;
+ if(NET.on&&NET.inGame){NET.sendT-=dt;if(NET.sendT<=0){NET.sendT=1/15;netSendState();if(race.state==='done')againBtn()}}
  hud(dt);render(dt);audioTick();requestAnimationFrame(loop)}
+/* ---------- online ---------- */
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const BOT_USER='abrorvchch_poyga_bot',SERVER_DEFAULT='https://abrorvchch-turbo.onrender.com';
+const NET={on:false,ws:null,id:null,room:null,host:null,players:[],cfg:{mode:'race',map:0,laps:3,gad:1,dur:180,diff:1},seed:0,inGame:false,sendT:0,pingT:null,connecting:false};
+const isHost=()=>!!NET.id&&NET.id===NET.host;
+function againBtn(){const b=$('#again');if(!NET.inGame){b.disabled=false;b.textContent="Yana o'ynash";return}
+ if(!isHost()){b.disabled=true;b.textContent='Xost lobbiga qaytaradi…';return}
+ const wait=race.mode==='race'&&player&&player.fin?Math.ceil(25-(race.t-player.ftime)):0,all=race.mode==='mash'||cars.every(c=>c.isBot||c.fin)||wait<=0;
+ b.disabled=!all;b.textContent=all?'Hammani lobbiga qaytarish':`Boshqalar kutilmoqda… ${wait}`}
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(_){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(_){}};
+const qs=new URLSearchParams(location.search);
+function serverBase(){return(qs.get('server')||lsGet('tp_server')||SERVER_DEFAULT).replace(/\/+$/,'')}
+function myName(){const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;return(lsGet('tp_name')||(u&&(u.first_name||u.username))||('Mehmon'+((Math.random()*90+10)|0))).slice(0,16)}
+const lbStatus=t=>{$('#lbStatus').textContent=t};
+function netSend(o){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o))}
+const carById=id=>cars.find(c=>c.id===id);
+async function netConnect(){
+ if(NET.ws&&NET.ws.readyState===1)return true;if(NET.connecting)return false;NET.connecting=true;
+ const base=serverBase(),t0=Date.now();let ok=false;lbStatus('Serverga ulanmoqda…');
+ while(Date.now()-t0<100000){try{const r=await fetch(base+'/?w='+Date.now(),{cache:'no-store'});if(r.ok){ok=true;break}}catch(_){}
+  if($('#lobby').classList.contains('hide'))break;lbStatus(`Server uyg'onmoqda… ${Math.round((Date.now()-t0)/1000)} s (birinchi ulanishda 1 daqiqagacha)`);await new Promise(r=>setTimeout(r,2500))}
+ if(!ok){NET.connecting=false;lbStatus("Serverga ulanib bo'lmadi. Internetni yoki server sozlamasini tekshiring.");return false}
+ return new Promise(res=>{let done=false;const ws=new WebSocket(base.replace(/^http/,'ws')+'/ws');NET.ws=ws;
+  ws.onopen=()=>{done=true;NET.connecting=false;lbStatus('Serverga ulandi');clearInterval(NET.pingT);NET.pingT=setInterval(()=>netSend({t:'ping'}),20000);res(true)};
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}netMsg(m)};
+  ws.onclose=()=>{NET.connecting=false;if(!done)res(false);netClosed()};ws.onerror=()=>{}})}
+function netClosed(){const was=NET.room;NET.ws=null;NET.room=null;clearInterval(NET.pingT);
+ if(NET.inGame){NET.on=false;say("Server bilan aloqa uzildi",1,2.5,'red')}
+ if(was){lbStatus("Aloqa uzildi. Qaytadan kiring.");renderLobby()}}
+function netLeave(){netSend({t:'leave'});NET.room=null;NET.inGame=false;NET.on=false;renderLobby()}
+function netMsg(m){
+ switch(m.t){
+  case 'hello':NET.id=m.id;break;
+  case 'joined':NET.room=m.room;lbStatus("Xonaga kirdingiz. Do'stlaringizni chaqiring.");break;
+  case 'lobby':NET.room=m.room;NET.host=m.host;NET.players=m.players;NET.cfg=m.cfg;NET.lobbyState=m.state;renderLobby();break;
+  case 'err':lbStatus(m.m);break;
+  case 'start':startOnline(m);break;
+  case 'back':backToLobby();break;
+  case 'out':NET.room=null;renderLobby();break;
+  case 's':if(NET.inGame)netState(m.c);break;
+  case 'e':if(NET.inGame)netEvent(m);break;
+  case 'left':{NET.host=m.host;if(!NET.inGame)break;const c=carById(m.id);if(c&&!c.isBot){cars.splice(cars.indexOf(c),1);freeCar(c);const t=tagsEl.querySelector(`[data-id="${CSS.escape(m.id)}"]`);if(t)t.remove();feed(`${c.name} chiqib ketdi`)}
+   if(isHost())for(const b of cars)if(b.isBot&&b.remote){b.remote=false;b.local=true;b.laps=b.maxLap;if(b.net){b.vx=b.net.vx;b.vz=b.net.vz}}break}
+ }}
+function netSendState(){
+ const r=(v,k=2)=>+(+v||0).toFixed(k);
+ const c=cars.filter(o=>o.local).map(o=>[o.id,r(o.x),r(o.z),r(o.h,3),r(o.vx),r(o.vz),r(o.steer),r(o.nt),r(o.y),r(o.shield),Math.round(o.hp),r(o.prog),o.dead?1:0,o.maxLap]);
+ if(c.length)netSend({t:'s',c})}
+function netState(arr){const now=performance.now();
+ for(const e of arr){const c=carById(e[0]);if(!c||c.local)continue;
+  const wasDead=c.net?c.net.dead:0;c.net={x:e[1],z:e[2],h:e[3],vx:e[4],vz:e[5],st:e[6],nt:e[7],y:e[8],sh:e[9],hp:e[10],prog:e[11],dead:e[12],lap:e[13],t:now};
+  if(wasDead&&!e[12]){c.x=e[1];c.z=e[2];c.h=e[3]}}}
+function netSmooth(c,dt){const s=c.net;if(!s)return;
+ const age=Math.min(.3,(performance.now()-s.t)/1000),px=s.x+s.vx*age,pz=s.z+s.vz*age,k=1-Math.exp(-dt*12);
+ if(Math.hypot(px-c.x,pz-c.z)>14){c.x=px;c.z=pz;c.h=s.h}else{c.x+=(px-c.x)*k;c.z+=(pz-c.z)*k;c.h+=wrapA(s.h-c.h)*k}
+ c.vx=s.vx;c.vz=s.vz;c.steer=s.st;c.nt=s.nt;c.y=s.y;c.shield=s.sh;c.hp=s.hp;c.prog=s.prog;c.maxLap=s.lap;
+ if(s.dead&&!c.dead){c.dead=true}else if(!s.dead&&c.dead){c.dead=false}
+ const sn=Math.sin(c.h),cs=Math.cos(c.h);c.vf=c.vx*sn+c.vz*cs;c.vl=-c.vx*cs+c.vz*sn;c.slip=Math.atan2(Math.abs(c.vl),Math.abs(c.vf)+.1);
+ c.roll+=(clamp(-c.steer*Math.abs(c.vf)/VMAX*.07,-.09,.09)-c.roll)*Math.min(1,dt*6)}
+function trackLite(c){let best=1e12,bi=c.ti;for(let k=-14;k<=14;k++){const i=W(c.ti+k),d=(c.x-TX[i])**2+(c.z-TZ[i])**2;if(d<best){best=d;bi=i}}
+ if(best>900)for(let i=0;i<N;i+=2){const d=(c.x-TX[i])**2+(c.z-TZ[i])**2;if(d<best){best=d;bi=i}}
+ c.ti=bi;c.lat=(c.x-TX[bi])*RX[bi]+(c.z-TZ[bi])*RZ[bi]}
+function netEvent(m){
+ const by=carById(m.by);
+ switch(m.k){
+  case 'fire':if(by)spawnGad(by,m.g,m.pid,m.tg?carById(m.tg):null,{x:m.x,z:m.z,h:m.h,ti:m.ti,lat:m.lat});break;
+  case 'hit':{const v=carById(m.v),b=carById(m.b),pi=projs.findIndex(p=>p.id===m.pid);if(pi>=0)projs.splice(pi,1);const mi=mines.findIndex(q=>q.id===m.pid);if(mi>=0)mines.splice(mi,1);
+   if(m.sh){if(v)fx(v.x,1,v.z,'flash');break}fx(m.x,1,m.z,m.kind==='bolt'?'small':'boom');if(v)snd(m.kind==='bolt'?'hit':'boom',v);if(b===player&&v){feed(`${v.name}ga tegdi`);haptic('light')}break}
+  case 'wreck':{const v=carById(m.v);if(v&&v.remote){if(v.net)v.net.dead=1;applyWreck(v,carById(m.b))}break}
+  case 'fin':{const c=carById(m.id);if(c&&!c.fin){c.fin=true;c.ftime=m.time;if(m.best)c.best=m.best;c.place=++race.done;if(c!==player)feed(`${c.name} marraga yetdi`);if(race.state==='done'&&!$('#res').classList.contains('hide'))showResults()}break}
+  case 'take':{const p=pickups.find(q=>q.station&&q.i===m.i);if(p&&p.on){p.on=false;p.n++;p.rt=race.mode==='mash'?6:7}break}
+  case 'nitro':if(!pickups.some(q=>q.id===m.id))addCan({id:m.id,x:m.x,z:m.z,ti:m.ti,lat:m.lat});break;
+  case 'takec':{const i=pickups.findIndex(q=>q.id===m.id);if(i>=0)pickups.splice(i,1);break}
+ }}
+function startOnline(m){
+ audioInit();if(AC&&AC.state==='suspended')AC.resume();
+ const cfg=m.cfg;NET.on=true;NET.inGame=true;NET.seed=m.seed|0;NET.host=m.host;NET.sendT=0;
+ race.diff=cfg.diff;race.mode=cfg.mode==='mash'?'mash':'race';
+ setScene(race.mode==='mash'?'mash':'race',cfg.map);resetWorld();
+ if(race.mode==='race'){race.laps=cfg.laps;race.gad=!!cfg.gad}else{race.dur=cfg.dur}
+ const used=[];
+ cars=m.roster.map((p,k)=>{let paint=p.paint;if(paint&&used.includes(paint.toLowerCase()))paint=PAINTS.find(q=>!used.includes(q.toLowerCase()))||paint;if(paint)used.push(paint.toLowerCase());if(!paint){paint=CARS[p.car].c;if(used.includes(paint.toLowerCase()))paint=PAINTS.find(q=>!used.includes(q.toLowerCase()))||paint;used.push(paint.toLowerCase())}
+  const c=mkCar(p.car,paint,p.id===NET.id?'Siz':p.name,!!p.bot,race.mode==='race'?k%4:0);c.id=p.id;c.isBot=!!p.bot;c.local=p.id===NET.id||(!!p.bot&&NET.id===m.host);c.remote=!c.local;
+  if(p.bot)c.skill=[.8,.88,.985][cfg.diff]+(1-k%3)*.01;c.lane0=[-2.6,2.4,-.4,1.2][k%4];c.lane=c.lane0;return c});
+ player=carById(NET.id);
+ if(race.mode==='mash')cars.forEach((c,k)=>{const s=MSP[(k*8/5|0)%8];place(c,s[0],s[1],Math.atan2(-s[0],-s[1]))});
+ if(race.mode==='mash'||race.gad)makeStations();
+ Object.assign(race,{state:'count',t:0,cd:0,done:0,lastN:0,left:race.dur});beginHud();
+}
+function backToLobby(){NET.inGame=false;NET.on=false;resetWorld();player=null;race.state='menu';
+ for(const id of['#res','#pause','#hud','#menu'])$(id).classList.add('hide');document.body.classList.remove('racing','mash','gadgets');msg.textContent='';dr.innerHTML='';
+ if(TGv('8.0'))tgTry(()=>TG.unlockOrientation());refreshMenu();$('#menu').classList.add('hide');$('#lobby').classList.remove('hide');renderLobby()}
+function renderLobby(){
+ const inRoom=!!NET.room;$('#lbJoin').classList.toggle('hide',inRoom);$('#lbRoom').classList.toggle('hide',!inRoom);
+ $('#lbBack').textContent=inRoom?'Xonadan chiqish':'Orqaga';
+ if(!inRoom)return;
+ $('#lbCodeV').textContent=NET.room;
+ const P=NET.players||[];let h='';
+ for(let k=0;k<4;k++){const p=P[k];h+=p?`<div class="pl"><i style="background:${esc(p.paint)}"></i><b>${esc(p.name)}</b><small>${esc(CARS[p.car]?CARS[p.car].n:'')}</small>${p.id===NET.id?'<em class="me">Siz</em>':p.id===NET.host?'<em>Xost</em>':''}</div>`
+  :`<div class="pl empty"><i></i><b>Bo'sh joy</b><small>bot o'ynaydi</small></div>`}
+ $('#lbPlayers').innerHTML=h;$('#lbCar').textContent=CARS[sel.car].n;
+ const c=NET.cfg,on=(a,b)=>a===b?' class="on"':'';
+ let g=`<p class="lbl">Rejim</p><div class="seg two" data-k="mode"><button data-v="race"${on(c.mode,'race')}>Poyga</button><button data-v="mash"${on(c.mode,'mash')}>Motormash</button></div>`;
+ if(c.mode==='race')g+=`<p class="lbl">Xarita</p><div class="pick map"><button class="arrow" data-a="map-">‹</button><div><b>${MAPS[c.map].n}</b></div><button class="arrow" data-a="map+">›</button></div>
+  <div class="row2"><div><p class="lbl">Aylanalar</p><div class="step"><button data-a="laps-">−</button><b>${c.laps}</b><button data-a="laps+">+</button></div></div>
+  <div><p class="lbl">Gadjetlar</p><div class="seg two" data-k="gad"><button data-v="1"${on(c.gad,1)}>Bor</button><button data-v="0"${on(c.gad,0)}>Yo'q</button></div></div></div>`;
+ else g+=`<p class="lbl">Jang vaqti</p><div class="seg" data-k="dur"><button data-v="120"${on(c.dur,120)}>2 daq</button><button data-v="180"${on(c.dur,180)}>3 daq</button><button data-v="300"${on(c.dur,300)}>5 daq</button></div>`;
+ g+=`<p class="lbl">Botlar darajasi</p><div class="seg" data-k="diff"><button data-v="0"${on(c.diff,0)}>Oson</button><button data-v="1"${on(c.diff,1)}>O'rta</button><button data-v="2"${on(c.diff,2)}>Qiyin</button></div>`;
+ const cf=$('#lbCfg');cf.innerHTML=g;cf.classList.toggle('ro',!isHost());
+ $('#lbStart').classList.toggle('hide',!isHost());
+ $('#lbWait').textContent=isHost()?`${P.length} ta o'yinchi. Bo'sh joylarga bot qo'shiladi.`:"Xost o'yinni boshlashini kuting…";
+ if(NET.lobbyState==='play'&&!NET.inGame)$('#lbWait').textContent="Bu xonada o'yin ketyapti. Tugashini kuting.";
+}
+$('#lbCfg').onclick=e=>{if(!isHost())return;const b=e.target.closest('button');if(!b)return;const c=Object.assign({},NET.cfg);
+ if(b.dataset.a){const a=b.dataset.a;if(a==='map-')c.map=(c.map+MAPS.length-1)%MAPS.length;if(a==='map+')c.map=(c.map+1)%MAPS.length;if(a==='laps-')c.laps=Math.max(1,c.laps-1);if(a==='laps+')c.laps=Math.min(6,c.laps+1)}
+ else{const k=b.parentElement.dataset.k,v=b.dataset.v;if(!k)return;c[k]=k==='mode'?v:+v}
+ NET.cfg=c;renderLobby();netSend({t:'cfg',cfg:c})};
+async function openLobby(code){
+ audioInit();$('#menu').classList.add('hide');$('#lobby').classList.remove('hide');$('#lbName').value=myName();$('#lbSrv').value=serverBase();renderLobby();
+ const ok=await netConnect();if(!ok)return;
+ if(code&&!NET.room)netSend({t:'join',room:code,name:$('#lbName').value,car:sel.car,paint:sel.paint});
+}
+const meMsg=()=>({name:$('#lbName').value.trim()||myName(),car:sel.car,paint:sel.paint});
+$('#goOnline').onclick=()=>openLobby();
+$('#lbCreate').onclick=async()=>{lsSet('tp_name',$('#lbName').value.trim());if(await netConnect())netSend(Object.assign({t:'create'},meMsg()))};
+$('#lbEnter').onclick=async()=>{const code=$('#lbCode').value.trim().toUpperCase();if(code.length!==4){lbStatus('4 belgili xona kodini kiriting');return}lsSet('tp_name',$('#lbName').value.trim());if(await netConnect())netSend(Object.assign({t:'join',room:code},meMsg()))};
+$('#lbBack').onclick=()=>{if(NET.room){netLeave();return}$('#lobby').classList.add('hide');$('#menu').classList.remove('hide')};
+$('#lbStart').onclick=()=>{if(isHost())netSend({t:'start'})};
+const lbCar=d=>{setCar(sel.car+d);$('#lbCar').textContent=CARS[sel.car].n;$('#menu').classList.add('hide');netSend(Object.assign({t:'me'},meMsg()))};
+$('#lbCarP').onclick=()=>lbCar(-1);$('#lbCarN').onclick=()=>lbCar(1);
+$('#lbSrvSave').onclick=()=>{const v=$('#lbSrv').value.trim();if(/^https?:\/\//.test(v)){lsSet('tp_server',v);if(NET.ws)NET.ws.close();lbStatus('Server manzili saqlandi');netConnect()}else lbStatus("Manzil https:// bilan boshlanishi kerak")};
+$('#lbInvite').onclick=()=>{const link=`https://t.me/${BOT_USER}?startapp=${NET.room}`,text=`Turbo Poyga: xonamga kel! Kod: ${NET.room}`;
+ if(TG&&TGv('6.1')){tgTry(()=>TG.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`));return}
+ if(navigator.share){navigator.share({title:'Turbo Poyga',text,url:link}).catch(()=>{});return}
+ (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>lbStatus('Havola nusxalandi: '+link),()=>lbStatus('Havola: '+link))};
+
 refreshMenu();requestAnimationFrame(loop);
-window.TP={race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
+setTimeout(()=>{fetch(serverBase()+'/?wake='+Date.now(),{cache:'no-store'}).catch(()=>{})},2000);
+{const sp=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||qs.get('room');if(sp&&/^[A-Za-z0-9]{4}$/.test(sp))setTimeout(()=>openLobby(sp.toUpperCase()),300)}
+window.TP={NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
  step,startRace,startDrift,startMash,useNitro,fire,setScene,MAPS,get N(){return N},get DS(){return DS},get TX(){return TX},get TZ(){return TZ},get len(){return TLEN}};
 })();
 </script>
