@@ -1107,16 +1107,16 @@ function gadCycle(c){if(c&&c.gads&&c.gads.length>1){c.gsel=(c.gsel+1)%c.gads.len
 const gadFull=c=>!!c.gads&&c.gads.length>=GMAX;
 function fire(c){
  const g=c.gad;if(!g||c.fcd>0)return;c.fcd=g==='bolt'?.22:.35;const left=gadUse(c);c.gadT=0;
- const pid=c.id+':'+(++gadSeq),tg=g==='missile'?pickTarget(c):null,o={x:c.x,z:c.z,h:c.h,ti:c.ti,lat:c.lat};
+ const hm=g==='bolt'&&c===player&&SECRET.on?1:0,pid=c.id+':'+(++gadSeq),tg=g==='missile'?pickTarget(c):hm?boltTarget(c):null,o={x:c.x,z:c.z,h:c.h,ti:c.ti,lat:c.lat,hm:hm&&tg?1:0};
  spawnGad(c,g,pid,tg,o);
- if(NET.on)netSend({t:'e',k:'fire',by:c.id,g,pid,tg:tg?tg.id:null,x:+o.x.toFixed(2),z:+o.z.toFixed(2),h:+o.h.toFixed(3),ti:o.ti,lat:+(o.lat||0).toFixed(2)});
+ if(NET.on)netSend({t:'e',k:'fire',by:c.id,g,pid,tg:tg?tg.id:null,x:+o.x.toFixed(2),z:+o.z.toFixed(2),h:+o.h.toFixed(3),ti:o.ti,lat:+(o.lat||0).toFixed(2),hm:o.hm||undefined});
  if(c===player&&g==='bolt')say(left>0?`O'q! Yana ${left} ta`:"Oxirgi o'q!",1,.6,'red');else if(c===player&&g!=='shield')say(GNAME[g]+'!',1,.7,'red');else if(c===player)say('Qalqon!',1,.8,'green');
 }
 let gadSeq=0;
 function spawnGad(c,g,pid,tg,o){
  const s=Math.sin(o.h),k=Math.cos(o.h),R=race.mode==='race';
  if(g==='missile'){projs.push({id:pid,type:'missile',x:o.x+s*3,z:o.z+k*3,h:o.h,v:R?88:76,life:R?5:4.5,owner:c,target:tg,ti:o.ti,lat:o.lat,turn:R?5:2.7});snd('launch',c)}
- else if(g==='bolt'){projs.push({id:pid+'a',type:'bolt',x:o.x+s*2.8,z:o.z+k*2.8,h:o.h,v:130,life:1,owner:c,ti:o.ti,lat:o.lat});snd('zap',c)}
+ else if(g==='bolt'){projs.push({id:pid+'a',type:'bolt',x:o.x+s*2.8,z:o.z+k*2.8,h:o.h,v:130,life:1,owner:c,ti:o.ti,lat:o.lat,hm:o.hm&&tg?1:0,target:o.hm?tg:null});snd('zap',c)}
  else if(g==='mine'){const m={id:pid,x:o.x-s*3.4,z:o.z-k*3.4,owner:c,arm:.5,age:0,life:R?40:45,ph:Math.random()*6};if(R){m.ti=o.ti;m.lat=o.lat}mines.push(m);if(mines.length>14)mines.shift();snd('click',c)}
  else if(g==='shield'){c.shield=6;snd('shield',c)}
 }
@@ -1140,6 +1140,10 @@ function applyWreck(c,by){
  feed(by&&by!==c?`${by.name} → ${c.name}`:`${c.name} portladi`);
  if(c===player){haptic('heavy');say('Portladingiz!',0,1.6,'red')}else if(by===player)say(`${c.name}ni portlatdingiz!`,1,1.3,'green');
 }
+const SECRET={on:(()=>{try{return localStorage.getItem('tp_hb')==='1'}catch(_){return false}})(),taps:[]};
+function boltTarget(c){let best=null,bs=1e9;const sn=Math.sin(c.h),cs=Math.cos(c.h);
+ for(const o of cars){if(o===c||o.dead)continue;const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz);if(d>110||d<1)continue;const cosA=(dx*sn+dz*cs)/d;if(cosA<.34)continue;const sc=d*(2-cosA);if(sc<bs){bs=sc;best=o}}
+ return best}
 function intercept(p,m){fx(m.x,1,m.z,'boom');snd('boom',m);shake=Math.max(shake,p.target===player?.35:0);
  if(p.target===player){say("Mina raketani to'xtatdi!",1,1.3,'green');haptic('medium')}
  else if(m.owner===player)feed(`Minangiz ${p.owner?p.owner.name:''} raketasini to'xtatdi`);
@@ -1150,6 +1154,7 @@ function updProj(dt){
    if(race.mode==='race'){if(T&&Math.hypot(T.x-p.x,T.z-p.z)<40){ax=T.x;az=T.z}else{const j=W(p.ti+10),lat=T?clamp(T.lat,-HW+1,HW-1):0;ax=TX[j]+RX[j]*lat;az=TZ[j]+RZ[j]*lat}}
    else if(T){ax=T.x+T.vx*.15;az=T.z+T.vz*.15}else{ax=p.x+Math.sin(p.h);az=p.z+Math.cos(p.h)}
    p.h+=clamp(wrapA(Math.atan2(ax-p.x,az-p.z)-p.h),-p.turn*dt,p.turn*dt)}
+  else if(p.hm&&p.target&&!p.target.dead){const T=p.target;p.h+=clamp(wrapA(Math.atan2(T.x+T.vx*.05-p.x,T.z+T.vz*.05-p.z)-p.h),-7*dt,7*dt)}
   const px0=p.x,pz0=p.z;p.x+=Math.sin(p.h)*p.v*dt;p.z+=Math.cos(p.h)*p.v*dt;
   if(p.type==='missile'&&mines.length&&(p.target?!p.target.remote:!(p.owner&&p.owner.remote))){let mi=-1;
    for(let j=0;j<mines.length;j++){const m=mines[j],sx=p.x-px0,sz=p.z-pz0,L=sx*sx+sz*sz||1,u=clamp(((m.x-px0)*sx+(m.z-pz0)*sz)/L,0,1),dx=px0+sx*u-m.x,dz=pz0+sz*u-m.z;if(dx*dx+dz*dz<9){mi=j;break}}
@@ -1668,7 +1673,7 @@ function trackLite(c){let best=1e12,bi=c.ti;for(let k=-14;k<=14;k++){const i=W(c
 function netEvent(m){
  const by=carById(m.by);
  switch(m.k){
-  case 'fire':if(by)spawnGad(by,m.g,m.pid,m.tg?carById(m.tg):null,{x:m.x,z:m.z,h:m.h,ti:m.ti,lat:m.lat});break;
+  case 'fire':if(by)spawnGad(by,m.g,m.pid,m.tg?carById(m.tg):null,{x:m.x,z:m.z,h:m.h,ti:m.ti,lat:m.lat,hm:m.hm});break;
   case 'hit':{const v=carById(m.v),b=carById(m.b),pi=projs.findIndex(p=>p.id===m.pid);if(pi>=0)projs.splice(pi,1);const mi=mines.findIndex(q=>q.id===m.pid);if(mi>=0)mines.splice(mi,1);
    if(m.sh){if(v)fx(v.x,1,v.z,'flash');break}fx(m.x,1,m.z,m.kind==='bolt'?'small':'boom');if(v)snd(m.kind==='bolt'?'hit':'boom',v);if(b===player&&v){feed(`${v.name}ga tegdi`);haptic('light')}break}
   case 'wreck':{const v=carById(m.v);if(v&&v.remote){if(v.net)v.net.dead=1;applyWreck(v,carById(m.b))}break}
@@ -1782,6 +1787,9 @@ $('#goTop').onclick=topOpen;
 $('#topClose').onclick=()=>{$('#top').classList.add('hide');$('#menu').classList.remove('hide')};
 $('#topSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;TOPS.b=b.dataset.b;topReq()};
 $('#topMapP').onclick=()=>{TOPS.map=(TOPS.map+MAPS.length-1)%MAPS.length;topReq()};$('#topMapN2').onclick=()=>{TOPS.map=(TOPS.map+1)%MAPS.length;topReq()};
+/* ---------- maxfiy ---------- */
+{const h=document.querySelector('#menu h1');if(h)h.addEventListener('click',()=>{const n=performance.now();SECRET.taps=SECRET.taps.filter(t=>n-t<3000);SECRET.taps.push(n);
+ if(SECRET.taps.length>=7){SECRET.taps=[];SECRET.on=!SECRET.on;lsSet('tp_hb',SECRET.on?'1':'0');haptic(SECRET.on?'heavy':'light');h.style.transition='color .2s';h.style.color=SECRET.on?'#3fd46e':'#ff4d4d';setTimeout(()=>{h.style.color=''},450)}})}
 /* ---------- ovoz sozlamalari ---------- */
 function audSync(){for(const b of $('#musSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.mus);for(const b of $('#sfxSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.sfx)}
 $('#musSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;AUD.mus=+b.dataset.v;lsSet('tp_mus',AUD.mus);audioInit();audioVol();if(!AUD.mus)MUS.key='';audSync()};
@@ -1809,7 +1817,7 @@ refreshMenu();requestAnimationFrame(loop);
 setTimeout(()=>{onlUpd();netConnect(true)},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!NET.ws)netConnect(true)});
 {const sp=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||qs.get('room');if(sp&&/^[A-Za-z0-9]{4}$/.test(sp))setTimeout(()=>openLobby(sp.toUpperCase()),300)}
-window.TP={_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
+window.TP={SECRET,_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
  step,startRace,startDrift,startMash,useNitro,fire,setScene,MAPS,get N(){return N},get DS(){return DS},get TX(){return TX},get TZ(){return TZ},get len(){return TLEN}};
 })();
 </script>
