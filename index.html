@@ -1319,7 +1319,7 @@ function musStep(S,i,t){const bar=Math.floor(i/16)%S.prog.length,st=i%16,cyc=Mat
  else{const kicks=St==='drive'||St==='synth'||St==='pop'?[0,4,8,12]:St==='tropic'?[0,6,8,14]:[0,8,10];if(kicks.includes(st))mKick(t,.13);
   if(st===4||st===12)mNoise(t,.14,.05,1600,1);if(st%2===0)mNoise(t,.03,St==='drive'?.02:.014,8000)}}
 /* MP3 qo'shiqlar (o'yin papkasidagi fayllar) */
-const TRACKS={drift:{f:'drift.mp3',v:.16},port:{f:'mash.mp3',v:.25},dusk:{f:'mash.mp3',v:.25}},TRK={};
+const TRACKS={drift:{f:'drift.mp3',v:.16},port:{f:'mash.mp3',v:.25},dusk:{f:'mash.mp3',v:.25},coast:{f:'coast.mp3',v:.5}},TRK={};
 function trk(T){let o=TRK[T.f];if(o)return o;const el=new Audio();el.loop=true;el.preload='none';el.setAttribute('playsinline','');el.src=T.f;
  o=TRK[T.f]={el,ok:true,node:null,v:T.v};el.addEventListener('error',()=>{o.ok=false;MUS.key=''});return o}
 function trkWire(o){if(o.node||!AC)return;try{const src=AC.createMediaElementSource(o.el),g=AC.createGain();g.gain.value=o.v;src.connect(g);g.connect(MUSB);o.node=g}catch(_){}}
