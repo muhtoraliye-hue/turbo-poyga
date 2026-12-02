@@ -187,7 +187,7 @@ function onData(cl, d) {
 const clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, n);
 function lobbyOf(r) {
   return { t: 'lobby', room: r.code, host: r.host, state: r.state, cfg: r.cfg, pub: r.pub ? 1 : 0, auto: r.pub ? Math.max(0, Math.ceil((r.autoAt - Date.now()) / 1000)) : 0,
-    players: [...r.members.values()].map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '', lv: c.lv || 1 })) };
+    players: [...r.members.values()].map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '', cs: c.cs || '', lv: c.lv || 1 })) };
 }
 function broadcast(r, obj, except) { const buf = frame(JSON.stringify(obj)); for (const c of r.members.values()) if (c !== except) rawSend(c, buf); }
 function newCode() {
@@ -197,7 +197,7 @@ function newCode() {
 function startRoom(r) {
   const humans = [...r.members.values()];
   r.state = 'play';
-  const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '', lv: c.lv || 1, bot: 0 }));
+  const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '', cs: c.cs || '', lv: c.lv || 1, bot: 0 }));
   const total = r.cfg.bots === 0 ? humans.length : (r.cfg.mode === 'mash' ? 5 : 4);
   const used = new Set(humans.map(c => c.car));
   const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
@@ -284,6 +284,7 @@ function setMe(cl, m) {
   if (typeof m.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.paint)) cl.paint = m.paint;
   if (typeof m.fl === 'string' && /^[a-z]{0,8}$/.test(m.fl)) cl.fl = m.fl;
   if (typeof m.gl === 'string' && /^[a-z]{0,8}$/.test(m.gl)) cl.gl = m.gl;
+  if (typeof m.cs === 'string' && /^[a-z]{0,8}\.[a-z]{0,8}\.[a-z]{0,8}$/.test(m.cs)) cl.cs = m.cs;
   if (Number.isInteger(m.lv) && m.lv >= 1 && (m.lv <= 50 || m.lv === 99)) cl.lv = m.lv;
 }
 function join(cl, r, m) {
@@ -334,7 +335,7 @@ function onMsg(cl, s) {
       if ([0, 1, 2].includes(c.diff)) o.diff = c.diff;
       if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       if ([0, 1, 2, 3].includes(c.wx)) o.wx = c.wx;
-      if (c.br === 0 || c.br === 1) o.br = c.br;
+      if (c.br === 0 || c.br === 1 || c.br === 2) o.br = c.br;
       broadcast(r, lobbyOf(r));
     } break;
     case 'start': if (r && !r.pub && r.host === cl.id && r.state === 'lobby') {
