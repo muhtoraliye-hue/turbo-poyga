@@ -1098,7 +1098,7 @@ function pickTarget(c){
   if(race.mode==='race'){if(o.fin)continue;const g=(o.prog-c.prog)*DS;if(g>4&&g<320&&g<bs){bs=g;best=o}}
   else{const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz);if(d>220)continue;const ang=Math.abs(wrapA(Math.atan2(dx,dz)-c.h)),sc=d*(1+ang*1.2);if(sc<bs){bs=sc;best=o}}}
  return best}
-const GMAX=3,GSHORT={missile:'Raketa',bolt:"O'q",mine:'Mina',shield:'Qalqon'};
+const HEAL=35,GMAX=3,GSHORT={missile:'Raketa',bolt:"O'q",mine:'Mina',shield:'Qalqon'};
 function gadSync(c){if(!c.gads)c.gads=[];if(c.gsel>=c.gads.length)c.gsel=Math.max(0,c.gads.length-1);const q=c.gads[c.gsel];c.gad=q?q.t:null}
 function gadAdd(c,t){if(!c.gads)c.gads=[];if(c.gads.length>=GMAX)return false;c.gads.push({t,n:t==='bolt'?3:1});if(c.gads.length===1)c.gsel=0;gadSync(c);return true}
 function gadUse(c){const q=c.gads[c.gsel];if(!q)return 0;q.n--;if(q.n<=0){c.gads.splice(c.gsel,1);if(c.gsel>=c.gads.length)c.gsel=0}gadSync(c);return q.n}
@@ -1160,7 +1160,7 @@ function fx(x,y,z,kind){fxs.push({x,y,z,kind,t:0,d:{boom:.7,big:1.3,small:.35,fl
 /* ---------- pickups ---------- */
 function hrand(a,b,c){let h=(a^Math.imul(b+1,0x9E3779B1)^Math.imul(c+7,0x85EBCA77))>>>0;h=Math.imul(h^(h>>>16),0x7feb352d)>>>0;h=Math.imul(h^(h>>>15),0x846ca68b)>>>0;h^=h>>>16;return(h>>>0)/4294967296}
 const stType=(i,n)=>randType(NET.on?hrand(NET.seed,i,n):Math.random());
-function randType(r=Math.random()){const T=['missile','bolt','mine','shield','heal'],w=race.mode==='mash'?[.23,.25,.17,.14,.13]:[.24,.26,.2,.15,0];let a=0;for(let k=0;k<T.length;k++){a+=w[k];if(r<a)return T[k]}return'nitro'}
+function randType(r=Math.random()){const T=['missile','bolt','mine','shield','heal'],w=race.mode==='mash'?[.32,.23,.15,.13,.07]:[.27,.25,.19,.15,0];let a=0;for(let k=0;k<T.length;k++){a+=w[k];if(r<a)return T[k]}return'nitro'}
 function makeStations(){
  if(race.mode==='race'){for(const f of[.1,.27,.44,.6,.77,.92]){let i=Math.round(N*f);if(RAMP&&Math.abs(((i-RAMP.i0)%N+N+N/2)%N-N/2)<24)i=W(i+44);for(const lat of[-4.2,0,4.2]){const si=pickups.length;pickups.push({i:si,n:0,x:TX[i]+RX[i]*lat,z:TZ[i]+RZ[i]*lat,ti:i,lat,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}}
  else for(const[x,z]of MST)if(!inObst(x,z,3)){const si=pickups.length;pickups.push({i:si,n:0,x,z,type:stType(si,0),station:true,on:true,rt:0,ph:si*1.7})}}
@@ -1181,8 +1181,8 @@ function addCan(o){const p=Object.assign({type:'nitro',ph:Math.random()*6},o);pi
 function grabPickups(c){
  if(c.dead)return;
  for(let i=pickups.length-1;i>=0;i--){const p=pickups[i];if(p.station&&!p.on)continue;if((p.x-c.x)**2+(p.z-c.z)**2>7.8)continue;
-  if(p.type==='heal'){if(c.hp>=100)continue;c.hp=100;fx(c.x,1,c.z,'flash')}else if(p.type==='nitro'){if(c.nc>=NMAX)continue;c.nc++}else{if(!gadAdd(c,p.type))continue;c.gadT=0}
-  if(c===player){haptic('light');ding(p.type);say(p.type==='heal'?"Jon to'ldi!":GNAME[p.type]+(p.type==='nitro'?' +1':` (${c.gads.length}/${GMAX})`),1,.8,p.type==='nitro'?'blue':p.type==='heal'?'green':'')}
+  if(p.type==='heal'){if(c.hp>=100)continue;c.hp=Math.min(100,c.hp+HEAL);fx(c.x,1,c.z,'flash')}else if(p.type==='nitro'){if(c.nc>=NMAX)continue;c.nc++}else{if(!gadAdd(c,p.type))continue;c.gadT=0}
+  if(c===player){haptic('light');ding(p.type);say(p.type==='heal'?`Jon +${HEAL}`:GNAME[p.type]+(p.type==='nitro'?' +1':` (${c.gads.length}/${GMAX})`),1,.8,p.type==='nitro'?'blue':p.type==='heal'?'green':'')}
   if(p.station){p.on=false;p.n++;p.rt=race.mode==='mash'?6:7;if(NET.on)netSend({t:'e',k:'take',i:p.i})}else{pickups.splice(i,1);if(NET.on)netSend({t:'e',k:'takec',id:p.id})}}}
 /* ---------- skids ---------- */
 function skids(c){
