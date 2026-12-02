@@ -30,7 +30,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #tl .v{font:20px/1.2 "Russo One",sans-serif;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 #tl .big{font-size:32px}
 #hpb{padding:6px 12px;display:none;align-items:center;gap:10px;font-size:13px;color:var(--mute)}
-body.mash #hpb{display:flex}
+body.mash #hpb,body.hpOn #hpb{display:flex}
 #hpb i{display:block;width:118px;height:10px;border-radius:5px;background:rgba(255,255,255,.15);overflow:hidden}
 #hpb b{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3fd46e,#b9ff8a);transition:width .15s}
 #icons{display:flex;gap:6px;pointer-events:auto}
@@ -953,8 +953,8 @@ function partTick(dt){if(race.state==='menu')return;
  for(const c of cars){if(c.dead||!nearCam(c.x,c.z))continue;const s=Math.sin(c.h),k=Math.cos(c.h),gy=gyOf(c);
   if(c.sk&&(c.sk[0]||c.sk[1])){c.smA=(c.smA||0)+dt*(c===player?16:9);const z=c.d.ax[0];while(c.smA>=1){c.smA--;const w=Math.random()<.5?-1:1,lx=w*c.d.tw;
    emit(c.x+k*lx+s*z,gy+.3,c.z-s*lx+k*z,c.vx*.12+rnd(-.6,.6),.7+Math.random()*.8,c.vz*.12+rnd(-.6,.6),.9+Math.random()*.5,.35,1.7,.26,SPH.w,.55,-.4)}}
-  if(race.mode==='mash'&&c.hp<55){const bad=c.hp<25;c.dmA=(c.dmA||0)+dt*(bad?13:7)*(c===player?.6:1);const fz=c.d.b[c.d.b.length-1][0]*.7;while(c.dmA>=1){c.dmA--;
-   emit(c.x+s*fz+rnd(-.3,.3),gy+(c.y-gy)+1+rnd(0,.2),c.z+k*fz+rnd(-.3,.3),c.vx*.3+rnd(-.4,.4),1.6+Math.random()*1.4,c.vz*.3+rnd(-.4,.4),1.1+Math.random()*.6,.3,1.25,(bad?.4:.26)*(c===player?.7:1),bad?SPH.k:SPH.g,.3,-.6);
+  if((race.mode==='mash'||race.mode==='race'&&race.gad)&&c.hp<55){const bad=c.hp<25;c.dmA=(c.dmA||0)+dt*(bad?13:7)*(c===player?(race.mode==='race'?.4:.6):1);const fz=c.d.b[c.d.b.length-1][0]*.7;while(c.dmA>=1){c.dmA--;
+   emit(c.x+s*fz+rnd(-.3,.3),gy+(c.y-gy)+1+rnd(0,.2),c.z+k*fz+rnd(-.3,.3),c.vx*.3+rnd(-.4,.4),1.6+Math.random()*1.4,c.vz*.3+rnd(-.4,.4),1.1+Math.random()*.6,.3,1.25,(bad?.4:.26)*(c===player?(race.mode==='race'?.45:.7):1),bad?SPH.k:SPH.g,.3,-.6);
    if(bad&&Math.random()<.45)emit(c.x+s*fz+rnd(-.2,.2),gy+(c.y-gy)+1.05,c.z+k*fz+rnd(-.2,.2),c.vx*.3,2.4+Math.random(),c.vz*.3,.35,.28,.05,.9,Math.random()<.5?SPH.o:SPH.y,1,-1)}}}
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>=p.d){parts.splice(i,1);continue}p.vy-=p.g*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.g>0&&p.y<.05){p.y=.05;p.vy*=-.35;p.vx*=.6;p.vz*=.6}}}
 function partDraw(){for(const p of parts){const u=p.t/p.d,sc=p.s0+(p.s1-p.s0)*u,al=p.a*(p.m===SPH.s?1-u*u:Math.min(1,u*6)*(1-u));draw(p.m,M4.mul(M4.tr(p.x,p.y,p.z),M4.sc(sc,sc,sc)),al,p.u)}}
@@ -1115,7 +1115,9 @@ function phys(c,dt){
  c.h-=c.steer*tr*dt*(c.vf<0?-1:1);
  const s=Math.sin(c.h),k=Math.cos(c.h);
  let vf=c.vx*s+c.vz*k,vl=-c.vx*k+c.vz*s;
- const vmax=(off?OFFV:VMAX)*(nitro?NBOOST:1)*(race.mode==='ball'?.8:1);
+ if(c.slowT>0)c.slowT-=dt;if(c.brkT>0){c.brkT-=dt;if(c.brkT<=0){c.hp=100;c.hitT=0;if(c===player)say('Motor tiklandi',1,1,'green')}}
+ if(race.mode==='race'&&race.gad){c.hitT=(c.hitT||0)+dt;if(c.hitT>4&&c.hp<100&&!(c.brkT>0))c.hp=Math.min(100,c.hp+6*dt)}
+ const vmax=(off?OFFV:VMAX)*(nitro?NBOOST:1)*(race.mode==='ball'?.8:1)*(c.slowT>0?.78:1)*(c.brkT>0?.55:1);
  if(ctl.thr>0&&vf<vmax)vf+=ACC*WX.acc*(nitro?1.9:1)*ctl.thr*(1-(Math.max(0,vf)/vmax)**2)*dt;
  if(ctl.brk>0){if(vf>.5)vf-=BRK*WX.brk*ctl.brk*dt;else vf=Math.max(-REV,vf-14*ctl.brk*dt)}
  if(ctl.thr<=0&&ctl.brk<=0){const r=(off?7:1.6)*dt+Math.abs(vf)*.18*dt;vf=Math.abs(vf)<r?0:vf-Math.sign(vf)*r}
@@ -1266,7 +1268,7 @@ function gadSel(c,k){if(c&&c.gads&&k<c.gads.length){c.gsel=k;gadSync(c);if(c===p
 function gadCycle(c){if(c&&c.gads&&c.gads.length>1){c.gsel=(c.gsel+1)%c.gads.length;gadSync(c);if(c===player)beep(760,.04)}}
 const gadFull=c=>!!c.gads&&c.gads.length>=GMAX;
 function fire(c){
- const g=c.gad;if(!g||c.fcd>0)return;c.fcd=g==='bolt'?.22:.35;const left=gadUse(c);c.gadT=0;
+ const g=c.gad;if(!g||c.fcd>0)return;c.fcd=g==='bolt'?.1:.35;const left=gadUse(c);c.gadT=0;
  const hm=g==='bolt'&&c===player&&SECRET.on?1:0,pid=c.id+':'+(++gadSeq),tg=g==='missile'?pickTarget(c):hm?boltTarget(c):null,o={x:c.x,z:c.z,h:c.h,ti:c.ti,lat:c.lat,hm:hm&&tg?1:0};
  spawnGad(c,g,pid,tg,o);
  if(NET.on)netSend({t:'e',k:'fire',by:c.id,g,pid,tg:tg?tg.id:null,x:+o.x.toFixed(2),z:+o.z.toFixed(2),h:+o.h.toFixed(3),ti:o.ti,lat:+(o.lat||0).toFixed(2),hm:o.hm||undefined});
@@ -1276,17 +1278,20 @@ let gadSeq=0;
 function spawnGad(c,g,pid,tg,o){
  const s=Math.sin(o.h),k=Math.cos(o.h),R=race.mode==='race';
  if(g==='missile'){projs.push({id:pid,type:'missile',x:o.x+s*3,z:o.z+k*3,h:o.h,v:R?88:76,life:R?5:4.5,owner:c,target:tg,ti:o.ti,lat:o.lat,turn:R?5:2.7});snd('launch',c)}
- else if(g==='bolt'){projs.push({id:pid+'a',type:'bolt',x:o.x+s*2.8,z:o.z+k*2.8,h:o.h,v:130,life:1,owner:c,ti:o.ti,lat:o.lat,hm:o.hm&&tg?1:0,target:o.hm?tg:null});snd('zap',c)}
+ else if(g==='bolt'){projs.push({id:pid+'a',type:'bolt',x:o.x+s*2.8,z:o.z+k*2.8,h:o.h,v:300,life:.7,owner:c,ti:o.ti,lat:o.lat,hm:o.hm&&tg?1:0,target:o.hm?tg:null});snd('zap',c)}
  else if(g==='mine'){const m={id:pid,x:o.x-s*3.4,z:o.z-k*3.4,owner:c,arm:.5,age:0,life:R?40:45,ph:Math.random()*6};if(R){m.ti=o.ti;m.lat=o.lat}mines.push(m);if(mines.length>14)mines.shift();snd('click',c)}
  else if(g==='shield'){c.shield=6;snd('shield',c)}
 }
-const HIT={missile:{k:.25,spin:6,hop:7,stun:1.1,dmg:45},mine:{k:.3,spin:5,hop:8,stun:1,dmg:40},bolt:{k:.72,spin:2.4,hop:2.4,stun:.4,dmg:16}};
+const RHIT={missile:{k:.6,dmg:30,stun:.2,slow:1.8,hop:1.6},mine:{k:.65,dmg:25,stun:.18,slow:1.5,hop:2.2},bolt:{k:.86,dmg:25,stun:.08,slow:.8,hop:.6}};
+const HIT={missile:{k:.25,spin:6,hop:7,stun:1.1,dmg:45},mine:{k:.3,spin:5,hop:8,stun:1,dmg:40},bolt:{k:.72,spin:2.4,hop:2.4,stun:.4,dmg:25}};
 function hitCar(c,by,kind,x,z,pid){
  if(c.dead||c.remote)return;
  if(NET.on)netSend({t:'e',k:'hit',v:c.id,b:by?by.id:null,kind,x:+x.toFixed(2),z:+z.toFixed(2),pid,sh:c.shield>0?1:0});
  if(c.shield>0){fx(c.x,1,c.z,'flash');if(c===player)say('Qalqon saqladi!',1,.8,'green');return}
  const H=HIT[kind],M=race.mode==='mash'?.75:.6;
- c.vx*=1-(1-H.k)*M;c.vz*=1-(1-H.k)*M;c.spin=(Math.random()<.5?-1:1)*H.spin*M;c.vy=H.hop*M;c.y=Math.max(c.y,.01);c.stun=H.stun*M;
+ if(race.mode==='race'){const Q=RHIT[kind];c.vx*=Q.k;c.vz*=Q.k;c.stun=Q.stun;c.slowT=Q.slow;c.vy=Math.max(c.vy||0,Q.hop);c.y=Math.max(c.y,.01);c.hitT=0;
+  if(c.brkT<=0||!c.brkT){c.hp=Math.max(0,c.hp-Q.dmg);if(c.hp<=0){c.brkT=2.4;if(c===player)setTimeout(()=>say('Motor shikastlandi! Sekinlashdingiz',1,1.6,'red'),500)}}}
+ else{c.vx*=1-(1-H.k)*M;c.vz*=1-(1-H.k)*M;c.spin=(Math.random()<.5?-1:1)*H.spin*M;c.vy=H.hop*M;c.y=Math.max(c.y,.01);c.stun=H.stun*M}
  fx(x,1,z,kind==='bolt'?'small':'boom');snd(kind==='bolt'?'hit':'boom',c);
  if(c===player){shake=.7;haptic('heavy');say(GNAME[kind]+' tegdi!',1,.9,'red')}else if(by===player){feed(`${c.name}ga tegdi`);if(kind==='missile')qEv('mhit')}
  if(race.mode==='mash')damage(c,by,H.dmg,kind);
@@ -1314,7 +1319,7 @@ function updProj(dt){
    if(race.mode==='race'){if(T&&Math.hypot(T.x-p.x,T.z-p.z)<40){ax=T.x;az=T.z}else{const j=W(p.ti+10),lat=T?clamp(T.lat,-HW+1,HW-1):0;ax=TX[j]+RX[j]*lat;az=TZ[j]+RZ[j]*lat}}
    else if(T){ax=T.x+T.vx*.15;az=T.z+T.vz*.15}else{ax=p.x+Math.sin(p.h);az=p.z+Math.cos(p.h)}
    p.h+=clamp(wrapA(Math.atan2(ax-p.x,az-p.z)-p.h),-p.turn*dt,p.turn*dt)}
-  else if(p.hm&&p.target&&!p.target.dead){const T=p.target;p.h+=clamp(wrapA(Math.atan2(T.x+T.vx*.05-p.x,T.z+T.vz*.05-p.z)-p.h),-7*dt,7*dt)}
+  else if(p.hm&&p.target&&!p.target.dead){const T=p.target;p.h+=clamp(wrapA(Math.atan2(T.x+T.vx*.03-p.x,T.z+T.vz*.03-p.z)-p.h),-16*dt,16*dt)}
   const px0=p.x,pz0=p.z;p.x+=Math.sin(p.h)*p.v*dt;p.z+=Math.cos(p.h)*p.v*dt;
   if(p.type==='missile'&&mines.length&&(p.target?!p.target.remote:!(p.owner&&p.owner.remote))){let mi=-1;
    for(let j=0;j<mines.length;j++){const m=mines[j],sx=p.x-px0,sz=p.z-pz0,L=sx*sx+sz*sz||1,u=clamp(((m.x-px0)*sx+(m.z-pz0)*sz)/L,0,1),dx=px0+sx*u-m.x,dz=pz0+sz*u-m.z;if(dx*dx+dz*dz<9){mi=j;break}}
@@ -1322,7 +1327,7 @@ function updProj(dt){
   let dead=p.life<=0,hit=false;
   if(race.mode==='race'){let b=1e12,bi=p.ti;for(let k=-10;k<=10;k++){const j=W(p.ti+k),d=(p.x-TX[j])**2+(p.z-TZ[j])**2;if(d<b){b=d;bi=j}}p.ti=bi;p.lat=(p.x-TX[bi])*RX[bi]+(p.z-TZ[bi])*RZ[bi];if(Math.abs(p.lat)>WALL)dead=true}
   else if(inObst(p.x,p.z,.2))dead=true;
-  for(const c of cars){if(c===p.owner||c.dead||c.remote)continue;if((c.x-p.x)**2+(c.z-p.z)**2<(p.type==='bolt'?3.4:6)){hitCar(c,p.owner,p.type,p.x,p.z,p.id);dead=true;hit=true;break}}
+  for(const c of cars){if(c===p.owner||c.dead||c.remote)continue;let d2;if(p.type==='bolt'){const sx=p.x-px0,sz=p.z-pz0,L=sx*sx+sz*sz||1,u=clamp(((c.x-px0)*sx+(c.z-pz0)*sz)/L,0,1);d2=(px0+sx*u-c.x)**2+(pz0+sz*u-c.z)**2}else d2=(c.x-p.x)**2+(c.z-p.z)**2;if(d2<(p.type==='bolt'?3.6:6)){hitCar(c,p.owner,p.type,p.x,p.z,p.id);dead=true;hit=true;break}}
   if(dead){if(!hit&&p.type==='missile'){fx(p.x,1,p.z,'small');snd('hit',p)}projs.splice(i,1)}}
  for(let i=mines.length-1;i>=0;i--){const m=mines[i];m.arm-=dt;m.age+=dt;m.life-=dt;if(m.life<=0){mines.splice(i,1);continue}if(m.arm>0)continue;
   for(const c of cars){if(c.dead||c.remote||(c===m.owner&&m.age<2))continue;if((c.x-m.x)**2+(c.z-m.z)**2<6.2){hitCar(c,m.owner,'mine',m.x,m.z,m.id);mines.splice(i,1);break}}}
@@ -1574,7 +1579,7 @@ function hud(dt){
  else if(race.mode==='ball'){hPos.innerHTML=`<i class="tB">${race.score[0]}</i>:<i class="tR">${race.score[1]}</i>`;hLap.textContent=player.goals||0;hTime.textContent=fmtS(race.state==='count'?race.bdur:Math.max(0,race.left))}
  else if(race.mode==='mash'){const o=order();hPos.textContent=race.br?`${cars.filter(c=>!c.dead).length}/${cars.length}`:`${o.indexOf(player)+1}/${cars.length}`;hLap.textContent=player.kills;hTime.textContent=race.br?fmtS(race.state==='count'?0:race.t):fmtS(race.state==='count'?race.dur:race.left);
   if(race.br){const oz=!player.dead&&race.state==='run'&&Math.hypot(player.x,player.z)>zoneR();$('#zv').style.opacity=oz?1:0;if(oz&&!race.ozW){race.ozW=1;say('⚠️ Zonaga qayting!',0,1.2,'red');haptic('medium')}if(!oz)race.ozW=0}$('#hpv').style.width=Math.max(0,player.hp)+'%'}
- else{const o=order();hPos.textContent=`${o.indexOf(player)+1}/${cars.length}`;hLap.textContent=`${clamp(player.maxLap+1,1,race.laps)}/${race.laps}`;hTime.textContent=fmt(player.fin?player.ftime:race.state==='count'?0:race.t)}
+ else{if(race.gad)$('#hpv').style.width=Math.max(0,player.hp)+'%';const o=order();hPos.textContent=`${o.indexOf(player)+1}/${cars.length}`;hLap.textContent=`${clamp(player.maxLap+1,1,race.laps)}/${race.laps}`;hTime.textContent=fmt(player.fin?player.ftime:race.state==='count'?0:race.t)}
  hSpd.textContent=Math.round(Math.abs(player.vf)*3.6);
  nbI.forEach((e,i)=>e.classList.toggle('on',i<player.nc));
  ntI.style.width=(player.nt/NTIME*100).toFixed(1)+'%';
@@ -1780,7 +1785,7 @@ function wxDraw(dt){if(WX.k<2||race.state==='menu'||!wxP.length){if(wxOn){wxx.cl
 function beginHud(){for(const id of['#menu','#res','#pause','#lobby'])$(id).classList.add('hide');gadSig='';warnOn=false;warnEl.style.opacity=0;
  $('#hud').classList.remove('hide');document.body.classList.add('racing');ptr.clear();syncPad();nitroReq=fireReq=false;
  dr.innerHTML='';msg.textContent='';const M=race.mode;
- $('#hk1').textContent=M==='drift'?'Ochko':M==='ball'?'Hisob':M==='mash'&&race.br?'Tirik':"O'rin";document.body.classList.toggle('ball',M==='ball');$('#zv').style.opacity=0;race.spec=null;race.ozW=0;$('#hk2').textContent=M==='drift'?'Eng yaxshi':M==='ball'?'Gollar':M==='mash'?'Portlatdi':'Aylana';
+ $('#hk1').textContent=M==='drift'?'Ochko':M==='ball'?'Hisob':M==='mash'&&race.br?'Tirik':"O'rin";document.body.classList.toggle('ball',M==='ball');document.body.classList.toggle('hpOn',M==='race'&&!!race.gad);$('#zv').style.opacity=0;race.spec=null;race.ozW=0;$('#hk2').textContent=M==='drift'?'Eng yaxshi':M==='ball'?'Gollar':M==='mash'?'Portlatdi':'Aylana';
  $('#hPos').classList.toggle('big',M!=='drift');mapMode='';
  document.body.classList.toggle('mash',M==='mash');document.body.classList.toggle('gadgets',M==='mash'||(M==='race'&&race.gad));if(M!=='ball')ball=null;
  if(M==='mash'||M==='ball')tagsEl.innerHTML=cars.filter(c=>c!==player).map(c=>`<div class="tag${M==='ball'?' t'+(c.team|0):''}" data-id="${esc(c.id)}"><span>${esc(c.name)}${lvTag(c)}</span><i><b></b></i></div>`).join('');
@@ -1822,7 +1827,7 @@ function startBall(){
 }
 const start=()=>sel.mode==='drift'?startDrift():sel.mode==='mash'?startMash():sel.mode==='ball'?startBall():startRace();
 function toMenu(){wxSet(1);setTimeout(gLayout,40);if(TGv('8.0'))tgTry(()=>TG.unlockOrientation());resetWorld();player=null;race.state='menu';
- for(const id of['#res','#pause','#hud'])$(id).classList.add('hide');$('#menu').classList.remove('hide');document.body.classList.remove('racing','mash','gadgets','ball');msg.textContent='';dr.innerHTML='';refreshMenu()}
+ for(const id of['#res','#pause','#hud'])$(id).classList.add('hide');$('#menu').classList.remove('hide');document.body.classList.remove('racing','mash','gadgets','ball','hpOn');msg.textContent='';dr.innerHTML='';refreshMenu()}
 function togglePause(){
  if(NET.inGame&&race.state!=='menu'){const P=$('#pause');if(P.classList.contains('hide')){$('#ps').textContent="Online o'yinda vaqt to'xtamaydi.";$('#restart').classList.add('hide');P.classList.remove('hide')}else P.classList.add('hide');return}
  $('#restart').classList.remove('hide');
@@ -1939,7 +1944,7 @@ function render(dt){
  gl.depthMask(true);gl.disable(gl.BLEND);
  for(const p of pickups)if(!p.station||p.on)draw(ICON[p.type],M4.mul(M4.tr(p.x,(p.gy||0)+1.3+Math.sin(clock*3+p.ph)*.22,p.z),M4.mul(M4.ry(clock*2+p.ph),M4.rz(p.type==='nitro'?.25:0))),1,.35);
  for(const m of mines){m.gy=gyOf(m);draw(mineM,M4.mul(M4.tr(m.x,m.gy+.45,m.z),M4.ry(clock+m.ph)),1,.2)}
- for(const p of projs){p.gy=gyOf(p);const M=M4.mul(M4.tr(p.x,p.gy+1,p.z),M4.ry(p.h));if(p.type==='missile')draw(missileM,M,1,.25);else draw(boltM,M4.mul(M,M4.sc(.28,.28,1.3)),1,1)}
+ for(const p of projs){p.gy=gyOf(p);const M=M4.mul(M4.tr(p.x,p.gy+1,p.z),M4.ry(p.h));if(p.type==='missile')draw(missileM,M,1,.25);else draw(boltM,M4.mul(M,M4.sc(.22,.22,3.2)),1,1)}
  list.forEach((c,i)=>{const m=mats[i];draw(c.mesh,m.body);const d=c.d;
   c.wrot=((c.wrot||0)+(c.vf||0)*dt/d.r)%(2*PI);
   for(const z of d.ax)for(const s of[-1,1])draw(c.wheel,M4.mul(m.base,M4.mul(M4.tr(s*d.tw,d.r,z),M4.mul(M4.ry(z>0?-c.steer*.45:0),M4.rx(c.wrot)))))});
@@ -2094,7 +2099,7 @@ function startOnline(m){
  Object.assign(race,{state:'count',t:0,cd:0,done:0,lastN:0,left:race.mode==='ball'?race.bdur:race.dur});beginHud();
 }
 function backToLobby(){NET.inGame=false;NET.on=false;resetWorld();player=null;race.state='menu';
- for(const id of['#res','#pause','#hud','#menu'])$(id).classList.add('hide');document.body.classList.remove('racing','mash','gadgets','ball');msg.textContent='';dr.innerHTML='';
+ for(const id of['#res','#pause','#hud','#menu'])$(id).classList.add('hide');document.body.classList.remove('racing','mash','gadgets','ball','hpOn');msg.textContent='';dr.innerHTML='';
  if(TGv('8.0'))tgTry(()=>TG.unlockOrientation());refreshMenu();$('#menu').classList.add('hide');$('#lobby').classList.remove('hide');renderLobby()}
 function renderLobby(){
  const inRoom=!!NET.room,Q=inRoom?NET.pub:NET.qWait;$('#lbJoin').classList.toggle('hide',inRoom||!!NET.qWait);$('#lbRoom').classList.toggle('hide',!inRoom);
@@ -2306,7 +2311,7 @@ refreshMenu();requestAnimationFrame(loop);
 setTimeout(()=>{onlUpd();netConnect(true)},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!NET.ws)netConnect(true)});
 {const sp=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||qs.get('room');if(sp&&/^[A-Za-z0-9]{4}$/.test(sp))setTimeout(()=>openLobby(sp.toUpperCase()),300)}
-window.TP={get PROF(){return PROF},MASH,DRIFT,MSP,MST,OB,OC,inObst,get AHX(){return AHX},get ISL(){return ISL},get SPAWN(){return SPAWN},get ball(){return ball},startBall,FL,FW,GW,zoneR,isBR,order,WX,wxSet,addXP:n=>addXP(n),lvOf,parts,ownAll:()=>ownAll(),qEv:(...a)=>qEv(...a),SECRET,_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
+window.TP={get PROF(){return PROF},hitCar:(...a)=>hitCar(...a),MASH,DRIFT,MSP,MST,OB,OC,inObst,get AHX(){return AHX},get ISL(){return ISL},get SPAWN(){return SPAWN},get ball(){return ball},startBall,FL,FW,GW,zoneR,isBR,order,WX,wxSet,addXP:n=>addXP(n),lvOf,parts,ownAll:()=>ownAll(),qEv:(...a)=>qEv(...a),SECRET,_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
  step,startRace,startDrift,startMash,useNitro,fire,setScene,MAPS,get N(){return N},get DS(){return DS},get TX(){return TX},get TZ(){return TZ},get len(){return TLEN}};
 })();
 </script>
