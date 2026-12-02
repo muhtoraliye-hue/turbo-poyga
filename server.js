@@ -114,7 +114,7 @@ function onMsg(cl, s) {
     case 'cfg': if (r && r.host === cl.id && r.state === 'lobby' && m.cfg) {
       const c = m.cfg, o = r.cfg;
       if (c.mode === 'race' || c.mode === 'mash') o.mode = c.mode;
-      if (Number.isInteger(c.map) && c.map >= 0 && c.map < 4) o.map = c.map;
+      if (Number.isInteger(c.map) && c.map >= 0 && c.map < 16) o.map = c.map;
       if (Number.isInteger(c.laps) && c.laps >= 1 && c.laps <= 6) o.laps = c.laps;
       if (c.gad === 0 || c.gad === 1) o.gad = c.gad;
       if ([120, 180, 300].includes(c.dur)) o.dur = c.dur;
