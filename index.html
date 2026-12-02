@@ -1085,7 +1085,7 @@ function aiGad(c,dt){
   if(t==='shield'){const threat=projs.some(p=>p.owner!==c&&(p.target===c||p.type==='bolt')&&(p.x-c.x)**2+(p.z-c.z)**2<2200);return(threat&&Math.random()<r*4)||c.gadT>14||(race.mode==='mash'&&c.hp<35)}
   if(t==='missile')return!!pickTarget(c)&&Math.random()<r;
   if(t==='bolt')return near((fw,sd)=>fw>3&&fw<70&&Math.abs(sd)<fw*.05+1)&&Math.random()<r*3;
-  if(t==='mine')return(near((fw,sd)=>fw<-2&&fw>-35&&Math.abs(sd)<3.5)&&Math.random()<r*2)||c.gadT>10;
+  if(t==='mine')return(projs.some(p=>p.type==='missile'&&p.target===c&&(p.x-c.x)**2+(p.z-c.z)**2<4900)&&Math.random()<r*6)||(near((fw,sd)=>fw<-2&&fw>-35&&Math.abs(sd)<3.5)&&Math.random()<r*2)||c.gadT>10;
   return false};
  for(let q=0;q<c.gads.length;q++)if(want(c.gads[q].t)){c.gsel=q;gadSync(c);fire(c);return}
 }
@@ -1140,13 +1140,20 @@ function applyWreck(c,by){
  feed(by&&by!==c?`${by.name} → ${c.name}`:`${c.name} portladi`);
  if(c===player){haptic('heavy');say('Portladingiz!',0,1.6,'red')}else if(by===player)say(`${c.name}ni portlatdingiz!`,1,1.3,'green');
 }
+function intercept(p,m){fx(m.x,1,m.z,'boom');snd('boom',m);shake=Math.max(shake,p.target===player?.35:0);
+ if(p.target===player){say("Mina raketani to'xtatdi!",1,1.3,'green');haptic('medium')}
+ else if(m.owner===player)feed(`Minangiz ${p.owner?p.owner.name:''} raketasini to'xtatdi`);
+ else if(p.owner===player)feed("Raketangiz minaga tegib portladi")}
 function updProj(dt){
  for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.life-=dt;
   if(p.type==='missile'){const T=p.target&&!p.target.dead?p.target:null;let ax,az;
    if(race.mode==='race'){if(T&&Math.hypot(T.x-p.x,T.z-p.z)<40){ax=T.x;az=T.z}else{const j=W(p.ti+10),lat=T?clamp(T.lat,-HW+1,HW-1):0;ax=TX[j]+RX[j]*lat;az=TZ[j]+RZ[j]*lat}}
    else if(T){ax=T.x+T.vx*.15;az=T.z+T.vz*.15}else{ax=p.x+Math.sin(p.h);az=p.z+Math.cos(p.h)}
    p.h+=clamp(wrapA(Math.atan2(ax-p.x,az-p.z)-p.h),-p.turn*dt,p.turn*dt)}
-  p.x+=Math.sin(p.h)*p.v*dt;p.z+=Math.cos(p.h)*p.v*dt;
+  const px0=p.x,pz0=p.z;p.x+=Math.sin(p.h)*p.v*dt;p.z+=Math.cos(p.h)*p.v*dt;
+  if(p.type==='missile'&&mines.length&&(p.target?!p.target.remote:!(p.owner&&p.owner.remote))){let mi=-1;
+   for(let j=0;j<mines.length;j++){const m=mines[j],sx=p.x-px0,sz=p.z-pz0,L=sx*sx+sz*sz||1,u=clamp(((m.x-px0)*sx+(m.z-pz0)*sz)/L,0,1),dx=px0+sx*u-m.x,dz=pz0+sz*u-m.z;if(dx*dx+dz*dz<9){mi=j;break}}
+   if(mi>=0){const m=mines[mi];mines.splice(mi,1);projs.splice(i,1);intercept(p,m);if(NET.on)netSend({t:'e',k:'icpt',pid:p.id,mid:m.id,x:+m.x.toFixed(2),z:+m.z.toFixed(2)});continue}}
   let dead=p.life<=0,hit=false;
   if(race.mode==='race'){let b=1e12,bi=p.ti;for(let k=-10;k<=10;k++){const j=W(p.ti+k),d=(p.x-TX[j])**2+(p.z-TZ[j])**2;if(d<b){b=d;bi=j}}p.ti=bi;p.lat=(p.x-TX[bi])*RX[bi]+(p.z-TZ[bi])*RZ[bi];if(Math.abs(p.lat)>WALL)dead=true}
   else if(inObst(p.x,p.z,.2))dead=true;
@@ -1375,7 +1382,7 @@ function missileWarn(dt){
  if(!m){if(warnOn){warnOn=false;warnEl.style.opacity=0}return}
  const k=clamp(1-d/170,0,1),pulse=.5+.5*Math.sin(clock*(7+k*16));warnEl.style.opacity=(.35+.4*k+.25*pulse).toFixed(2);
  if(!warnOn){warnOn=true;haptic('light')}
- warnT.textContent=`${m.owner&&m.owner.name!=='Siz'?m.owner.name+' raketasi':'Raketa'} quvlayapti! ${Math.round(d)} m`;
+ warnT.textContent=`${m.owner&&m.owner.name!=='Siz'?m.owner.name+' raketasi':'Raketa'} quvlayapti! ${Math.round(d)} m`+((player.gads||[]).some(q=>q.t==='mine')?' · Mina tashlang!':'');
  warnBeep-=dt;if(warnBeep<=0){tone(880+k*220,880+k*220,.06,'sine',.035);warnBeep=.7-.45*k}}
 function gadHud(){const P=player,G=P.gads||[],sig=G.map(q=>q.t+q.n).join()+'|'+P.gsel;if(sig===gadSig)return;gadSig=sig;
  const g=P.gad,q=G[P.gsel];bFn.textContent=g?(g==='bolt'?`O'q ×${q.n}`:GNAME[g]):"Qurol yo'q";bF.classList.toggle('empty',!g);bF.style.background=g?GCOL[g]+'99':'';bF.style.borderColor=g?GCOL[g]:'';
@@ -1668,6 +1675,7 @@ function netEvent(m){
   case 'fin':{const c=carById(m.id);if(c&&!c.fin){c.fin=true;c.ftime=m.time;if(m.best)c.best=m.best;c.place=++race.done;if(c!==player)feed(`${c.name} marraga yetdi`);if(race.state==='done'&&!$('#res').classList.contains('hide'))showResults()}break}
   case 'take':{const p=pickups.find(q=>q.station&&q.i===m.i);if(p&&p.on){p.on=false;p.n++;p.rt=race.mode==='mash'?6:7}break}
   case 'nitro':if(!pickups.some(q=>q.id===m.id))addCan({id:m.id,x:m.x,z:m.z,ti:m.ti,lat:m.lat});break;
+  case 'icpt':{const pi=projs.findIndex(q=>q.id===m.pid),mi=mines.findIndex(q=>q.id===m.mid);const P=pi>=0?projs[pi]:null,Mn=mi>=0?mines[mi]:{x:m.x,z:m.z,owner:null};if(pi>=0)projs.splice(pi,1);if(mi>=0)mines.splice(mi,1);if(P)intercept(P,Mn);else{fx(m.x,1,m.z,'boom')}break}
   case 'takec':{const i=pickups.findIndex(q=>q.id===m.id);if(i>=0)pickups.splice(i,1);break}
  }}
 function startOnline(m){
