@@ -1319,21 +1319,21 @@ function musStep(S,i,t){const bar=Math.floor(i/16)%S.prog.length,st=i%16,cyc=Mat
  else{const kicks=St==='drive'||St==='synth'||St==='pop'?[0,4,8,12]:St==='tropic'?[0,6,8,14]:[0,8,10];if(kicks.includes(st))mKick(t,.13);
   if(st===4||st===12)mNoise(t,.14,.05,1600,1);if(st%2===0)mNoise(t,.03,St==='drive'?.02:.014,8000)}}
 /* MP3 qo'shiqlar (o'yin papkasidagi fayllar) */
-const TRACKS={drift:'drift.mp3'},TRK={};
-function trk(k){let o=TRK[k];if(o)return o;const el=new Audio();el.loop=true;el.preload='none';el.setAttribute('playsinline','');el.src=TRACKS[k];
- o=TRK[k]={el,ok:true,node:null};el.addEventListener('error',()=>{o.ok=false;MUS.key=''});return o}
-function trkWire(o){if(o.node||!AC)return;try{const src=AC.createMediaElementSource(o.el),g=AC.createGain();g.gain.value=.16;src.connect(g);g.connect(MUSB);o.node=g}catch(_){}}
-function trkStart(k){const o=trk(k);if(!o.ok)return false;trkWire(o);if(o.el.paused){const n=performance.now();if(n-(o.tryT||0)<1500)return true;o.tryT=n;if(o.el.ended||o.fresh!==false){try{o.el.currentTime=0}catch(_){}o.fresh=false}o.el.play().catch(()=>{})}return true}
+const TRACKS={drift:{f:'drift.mp3',v:.16},port:{f:'mash.mp3',v:.25},dusk:{f:'mash.mp3',v:.25}},TRK={};
+function trk(T){let o=TRK[T.f];if(o)return o;const el=new Audio();el.loop=true;el.preload='none';el.setAttribute('playsinline','');el.src=T.f;
+ o=TRK[T.f]={el,ok:true,node:null,v:T.v};el.addEventListener('error',()=>{o.ok=false;MUS.key=''});return o}
+function trkWire(o){if(o.node||!AC)return;try{const src=AC.createMediaElementSource(o.el),g=AC.createGain();g.gain.value=o.v;src.connect(g);g.connect(MUSB);o.node=g}catch(_){}}
+function trkStart(T){const o=trk(T);if(!o.ok)return false;trkWire(o);if(o.el.paused){const n=performance.now();if(n-(o.tryT||0)<1500)return true;o.tryT=n;if(o.el.ended||o.fresh!==false){try{o.el.currentTime=0}catch(_){}o.fresh=false}o.el.play().catch(()=>{})}return true}
 function trkStopAll(except){for(const k in TRK){const o=TRK[k];if(k!==except&&!o.el.paused){o.el.pause();o.fresh=true}}}
-function trkWanted(){const k=musWant();return TRACKS[k]&&(!TRK[k]||TRK[k].ok)&&!muted&&AUD.mus?k:null}
+function trkWanted(){const T=TRACKS[musWant()];return T&&(!TRK[T.f]||TRK[T.f].ok)&&!muted&&AUD.mus?T:null}
 document.addEventListener('visibilitychange',()=>{if(document.hidden){trkStopAll();if(AC&&AC.state==='running')AC.suspend()}else if(AC)AC.resume()});
 function musTick(){if(!AC||!MUSB)return;if(muted||!AUD.mus){MUS.key='';trkStopAll();return}
  const k=musWant();if(k!==MUS.key)musPlay(k);
- const tk=trkWanted();trkStopAll(tk);if(tk){trkStart(tk);return}
+ const tk=trkWanted();trkStopAll(tk&&tk.f);if(tk){trkStart(tk);return}
  const S=MUS.song;if(!S)return;
  const s16=60/S.bpm/4;if(MUS.next<AC.currentTime-.5)MUS.next=AC.currentTime+.05;
  while(MUS.next<AC.currentTime+.25){musStep(S,MUS.step,MUS.next);MUS.step++;MUS.next+=s16}}
-function audioUnlock(){audioInit();if(!AC)return;if(AC.state!=='running')AC.resume();{const tk=trkWanted();if(tk){if(TRK[tk])TRK[tk].tryT=0;trkStart(tk)}}
+function audioUnlock(){audioInit();if(!AC)return;if(AC.state!=='running')AC.resume();{const tk=trkWanted();if(tk){if(TRK[tk.f])TRK[tk.f].tryT=0;trkStart(tk)}}
  if(!AC._unl){try{const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);AC._unl=1}catch(_){}}}
 for(const ev of['touchend','click','keydown','pointerup'])addEventListener(ev,audioUnlock,{passive:true});
 let lastThump=0;
