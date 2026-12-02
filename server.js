@@ -138,7 +138,7 @@ function startRoom(r) {
   pushCount();
 }
 // --- tez o'yin: ochiq xonalar ---
-const QWAIT = 20000, QFULL = 3000, RACE_MAPS = 5, MASH_MAPS = 2;
+const QWAIT = 20000, QFULL = 3000, RACE_MAPS = 5, MASH_MAPS = 5;
 function quick(cl, m) {
   const mode = m.mode === 'mash' || m.mode === 'ball' ? m.mode : 'race';
   const cur = cl.room;
@@ -216,7 +216,7 @@ function setMe(cl, m) {
   if (typeof m.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.paint)) cl.paint = m.paint;
   if (typeof m.fl === 'string' && /^[a-z]{0,8}$/.test(m.fl)) cl.fl = m.fl;
   if (typeof m.gl === 'string' && /^[a-z]{0,8}$/.test(m.gl)) cl.gl = m.gl;
-  if (Number.isInteger(m.lv) && m.lv >= 1 && m.lv <= 50) cl.lv = m.lv;
+  if (Number.isInteger(m.lv) && m.lv >= 1 && (m.lv <= 50 || m.lv === 99)) cl.lv = m.lv;
 }
 function join(cl, r, m) {
   setMe(cl, m); cl.room = r; r.members.set(cl.id, cl);
