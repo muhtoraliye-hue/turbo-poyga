@@ -13,19 +13,41 @@ const clients = new Set();
 let nextId = 1, lastKey = '', countTimer = null;
 function onlineCount() { const ids = new Set(); for (const c of clients) if (!c.closed) ids.add(c.uid || 'c' + c.id); return ids.size; }
 function playingCount() { let n = 0; for (const r of rooms.values()) if (r.state === 'play') n += r.members.size; return n; }
-function countMsg() { return { t: 'n', on: onlineCount(), pl: playingCount() }; }
+// --- jami / bugungi foydalanuvchilar (Upstash Redis, ixtiyoriy) ---
+const KV_URL = (process.env.UPSTASH_REDIS_REST_URL || '').replace(/\/+$/, ''), KV_TOK = process.env.UPSTASH_REDIS_REST_TOKEN || '';
+const stats = { ok: false, today: 0, total: 0, day: '' }, seenToday = new Set();
+const dayKey = () => new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 10);
+async function kv(cmds) {
+  if (!KV_URL || !KV_TOK) return null;
+  try {
+    const r = await fetch(KV_URL + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + KV_TOK, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds) });
+    if (!r.ok) { console.log('KV xato', r.status); return null; }
+    const j = await r.json(); return Array.isArray(j) ? j : null;
+  } catch (e) { console.log('KV xato', e.message); return null; }
+}
+function setStats(total, today) { stats.ok = true; stats.total = +total || 0; stats.today = +today || 0; lastKey = ''; pushCount(); }
+async function track(uid) {
+  const d = dayKey(); if (stats.day !== d) { stats.day = d; seenToday.clear(); }
+  const h = crypto.createHash('sha256').update('turbo:' + uid).digest('hex').slice(0, 24);
+  if (seenToday.has(h)) return; seenToday.add(h);
+  const res = await kv([['SADD', 'tp:users', h], ['SADD', 'tp:day:' + d, h], ['EXPIRE', 'tp:day:' + d, '259200'], ['SCARD', 'tp:users'], ['SCARD', 'tp:day:' + d]]);
+  if (res && res[3] && res[4]) setStats(res[3].result, res[4].result);
+}
+(async () => { const d = dayKey(); stats.day = d; const res = await kv([['SCARD', 'tp:users'], ['SCARD', 'tp:day:' + d]]); if (res && res[0] && res[1]) setStats(res[0].result, res[1].result); })();
+function countMsg() { const m = { t: 'n', on: onlineCount(), pl: playingCount() }; if (stats.ok) { m.td = stats.today; m.all = stats.total; } return m; }
 function pushCount() {
   if (countTimer) return;
   countTimer = setTimeout(() => {
     countTimer = null; const m = countMsg(), key = m.on + ':' + m.pl;
-    if (key === lastKey) return; lastKey = key;
+    if (key + ':' + (m.td || 0) + ':' + (m.all || 0) === lastKey) return; lastKey = key + ':' + (m.td || 0) + ':' + (m.all || 0);
     const f = frame(JSON.stringify(m)); for (const c of clients) rawSend(c, f);
   }, 400);
 }
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-  res.end('Turbo Poyga server ishlayapti. Hozir o\'yinda: ' + onlineCount() + ' kishi, online jangda: ' + playingCount() + ', xonalar: ' + rooms.size);
+  res.end('Turbo Poyga server ishlayapti. Hozir o\'yinda: ' + onlineCount() + ' kishi, online jangda: ' + playingCount() + ', xonalar: ' + rooms.size +
+    (stats.ok ? '. Bugun kirganlar: ' + stats.today + ', jami: ' + stats.total : '. Jami sanagich ulanmagan'));
 });
 
 server.on('upgrade', (req, sock) => {
@@ -110,7 +132,7 @@ function onMsg(cl, s) {
   const r = cl.room;
   switch (m.t) {
     case 'ping': send(cl, { t: 'pong', at: m.at }); break;
-    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); break;
+    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); if (cl.uid) track(cl.uid); break;
     case 'create': {
       leave(cl);
       const room = { code: newCode(), host: cl.id, members: new Map(), state: 'lobby',

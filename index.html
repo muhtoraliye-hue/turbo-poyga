@@ -208,7 +208,9 @@ body.gadgets #slots{display:flex}
 #warn b{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 16px);white-space:nowrap;font:18px "Russo One",sans-serif;color:#fff;background:rgba(150,0,0,.8);padding:6px 16px;border-radius:999px;box-shadow:0 0 16px rgba(255,40,40,.7)}
 @media (max-width:520px){#warn b{bottom:calc(var(--sb) + 262px);font-size:15px}}
 #warn::before{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#ff2a2a;box-shadow:0 0 18px #ff2a2a}
-.onl{display:flex;align-items:center;justify-content:center;gap:7px;margin:8px 0 0;font-size:13px;font-weight:700;color:#bfe9c9;min-height:16px}
+.onl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:2px 7px;margin:8px 0 0;font-size:13px;font-weight:700;color:#bfe9c9;min-height:16px}
+.onl{flex-shrink:0}.help{flex-shrink:0}
+.onl small{text-align:center;font-weight:500;font-size:12px;color:var(--mute)}.onl small::before{content:'· ';}.onl small:empty{display:none}#lbOnl small{text-align:left}
 .onl i{width:9px;height:9px;border-radius:50%;background:#3fd46e;box-shadow:0 0 8px #3fd46e;flex:none}
 .onl.off{color:var(--mute);font-weight:500}.onl.off i{background:#777;box-shadow:none}
 #lbOnl{justify-content:flex-start;margin:-4px 0 8px}
@@ -283,7 +285,7 @@ body.gadgets #slots{display:flex}
   </div>
   <button class="cta" id="go">Poygani boshlash</button>
   <button class="ghost online-btn" id="goOnline">Do'stlar bilan online (4 kishi)</button>
-  <p class="onl off" id="onl"><i></i><span></span></p>
+  <p class="onl off" id="onl"><i></i><span></span><small></small></p>
   <p class="help" id="help">← → rul, ↑ gaz, ↓ tormoz, Space drift, N nitro, F qurol, R qaytish, P pauza</p>
  </div>
 </div>
@@ -311,7 +313,7 @@ body.gadgets #slots{display:flex}
  <div class="sheet board lb">
   <h2>Online o'yin</h2>
   <p class="sub" id="lbStatus">Serverga ulanmoqda…</p>
-  <p class="onl off" id="lbOnl"><i></i><span></span></p>
+  <p class="onl off" id="lbOnl"><i></i><span></span><small></small></p>
   <div id="lbJoin">
    <p class="lbl">Ismingiz</p>
    <input id="lbName" maxlength="16" autocomplete="off">
@@ -1457,8 +1459,9 @@ const lbStatus=t=>{$('#lbStatus').textContent=t};
 function netSend(o){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o))}
 const carById=id=>cars.find(c=>c.id===id);
 function myUid(){const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;if(u&&u.id)return'tg'+u.id;let v=lsGet('tp_uid');if(!v){v='w'+Math.random().toString(36).slice(2,12);lsSet('tp_uid',v)}return v}
-function onlUpd(){const on=NET.online,t=on?`Hozir o'yinda: ${on} kishi`+(NET.playing?` · online jangda: ${NET.playing}`:''):NET.ws&&NET.ws.readyState===1?'':"Online sanagich: server uyg'onmoqda…";
- for(const el of[$('#onl'),$('#lbOnl')]){if(!el)continue;el.querySelector('span').textContent=t;el.classList.toggle('off',!on)}}
+function onlUpd(){const on=NET.online,t=on?`Hozir o'yinda: ${on} kishi`+(NET.playing?` · online jangda: ${NET.playing}`:''):NET.ws&&NET.ws.readyState===1?'':"Online sanagich: server uyg'onmoqda…",
+ t2=NET.all?`Bugun: ${NET.today} kishi · Jami: ${NET.all} kishi`:'';
+ for(const el of[$('#onl'),$('#lbOnl')]){if(!el)continue;el.querySelector('span').textContent=t;el.querySelector('small').textContent=t2;el.classList.toggle('off',!on)}}
 function netConnect(silent){
  if(NET.ws&&NET.ws.readyState===1)return Promise.resolve(true);
  if(!silent)NET.loud=true;
@@ -1481,7 +1484,7 @@ function netLeave(){netSend({t:'leave'});NET.room=null;NET.inGame=false;NET.on=f
 function netMsg(m){
  switch(m.t){
   case 'hello':NET.id=m.id;break;
-  case 'n':NET.online=m.on;NET.playing=m.pl;onlUpd();break;
+  case 'n':NET.online=m.on;NET.playing=m.pl;if(m.all){NET.all=m.all;NET.today=m.td}onlUpd();break;
   case 'joined':NET.room=m.room;lbStatus("Xonaga kirdingiz. Do'stlaringizni chaqiring.");break;
   case 'lobby':NET.room=m.room;NET.host=m.host;NET.players=m.players;NET.cfg=m.cfg;NET.lobbyState=m.state;renderLobby();break;
   case 'err':lbStatus(m.m);break;
