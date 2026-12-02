@@ -9,11 +9,23 @@ const MAX_PLAYERS = 4;
 const BOT_NAMES = ['Jasur', 'Malika', 'Timur', 'Dilnoza', 'Sardor'];
 const CAR_COUNT = 10;
 const rooms = new Map();
-let nextId = 1;
+const clients = new Set();
+let nextId = 1, lastKey = '', countTimer = null;
+function onlineCount() { const ids = new Set(); for (const c of clients) if (!c.closed) ids.add(c.uid || 'c' + c.id); return ids.size; }
+function playingCount() { let n = 0; for (const r of rooms.values()) if (r.state === 'play') n += r.members.size; return n; }
+function countMsg() { return { t: 'n', on: onlineCount(), pl: playingCount() }; }
+function pushCount() {
+  if (countTimer) return;
+  countTimer = setTimeout(() => {
+    countTimer = null; const m = countMsg(), key = m.on + ':' + m.pl;
+    if (key === lastKey) return; lastKey = key;
+    const f = frame(JSON.stringify(m)); for (const c of clients) rawSend(c, f);
+  }, 400);
+}
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
-  res.end('Turbo Poyga server ishlayapti. Xonalar: ' + rooms.size);
+  res.end('Turbo Poyga server ishlayapti. Hozir o\'yinda: ' + onlineCount() + ' kishi, online jangda: ' + playingCount() + ', xonalar: ' + rooms.size);
 });
 
 server.on('upgrade', (req, sock) => {
@@ -26,7 +38,9 @@ server.on('upgrade', (req, sock) => {
   sock.on('data', d => onData(cl, d));
   sock.on('close', () => drop(cl));
   sock.on('error', () => drop(cl));
+  clients.add(cl);
   send(cl, { t: 'hello', id: cl.id });
+  pushCount();
 });
 
 function frame(str, op = 1) {
@@ -88,7 +102,7 @@ function leave(cl) {
   broadcast(r, { t: 'left', id: cl.id, host: r.host });
   broadcast(r, lobbyOf(r));
 }
-function drop(cl) { if (cl.closed) return; cl.closed = true; leave(cl); try { cl.sock.destroy(); } catch (_) {} }
+function drop(cl) { if (cl.closed) return; cl.closed = true; leave(cl); clients.delete(cl); try { cl.sock.destroy(); } catch (_) {} pushCount(); }
 
 function onMsg(cl, s) {
   if (s.length > 8000) return;
@@ -96,6 +110,7 @@ function onMsg(cl, s) {
   const r = cl.room;
   switch (m.t) {
     case 'ping': send(cl, { t: 'pong', at: m.at }); break;
+    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); break;
     case 'create': {
       leave(cl);
       const room = { code: newCode(), host: cl.id, members: new Map(), state: 'lobby',
@@ -132,15 +147,16 @@ function onMsg(cl, s) {
       const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
       for (let k = 0; roster.length < total; k++) roster.push({ id: 'b' + k, name: BOT_NAMES[k], car: free[k % free.length], paint: null, bot: 1 });
       broadcast(r, { t: 'start', seed: (Math.random() * 1e9) | 0, cfg: r.cfg, roster, host: r.host });
+      pushCount();
     } break;
-    case 'back': if (r && r.host === cl.id) { r.state = 'lobby'; broadcast(r, { t: 'back' }); broadcast(r, lobbyOf(r)); } break;
-    case 'leave': leave(cl); send(cl, { t: 'out' }); break;
+    case 'back': if (r && r.host === cl.id) { r.state = 'lobby'; broadcast(r, { t: 'back' }); broadcast(r, lobbyOf(r)); pushCount(); } break;
+    case 'leave': leave(cl); send(cl, { t: 'out' }); pushCount(); break;
     case 's': case 'e': if (r && r.state === 'play') broadcast(r, m.t === 's' ? { t: 's', c: m.c } : Object.assign(m, { from: cl.id }), cl); break;
   }
 }
 
 setInterval(() => {
-  for (const r of rooms.values()) for (const c of r.members.values()) {
+  for (const c of [...clients]) {
     if (!c.alive) { drop(c); continue; }
     c.alive = false; rawSend(c, frame('', 9));
   }

@@ -208,6 +208,10 @@ body.gadgets #slots{display:flex}
 #warn b{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 16px);white-space:nowrap;font:18px "Russo One",sans-serif;color:#fff;background:rgba(150,0,0,.8);padding:6px 16px;border-radius:999px;box-shadow:0 0 16px rgba(255,40,40,.7)}
 @media (max-width:520px){#warn b{bottom:calc(var(--sb) + 262px);font-size:15px}}
 #warn::before{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:#ff2a2a;box-shadow:0 0 18px #ff2a2a}
+.onl{display:flex;align-items:center;justify-content:center;gap:7px;margin:8px 0 0;font-size:13px;font-weight:700;color:#bfe9c9;min-height:16px}
+.onl i{width:9px;height:9px;border-radius:50%;background:#3fd46e;box-shadow:0 0 8px #3fd46e;flex:none}
+.onl.off{color:var(--mute);font-weight:500}.onl.off i{background:#777;box-shadow:none}
+#lbOnl{justify-content:flex-start;margin:-4px 0 8px}
 </style>
 </head>
 <body>
@@ -279,6 +283,7 @@ body.gadgets #slots{display:flex}
   </div>
   <button class="cta" id="go">Poygani boshlash</button>
   <button class="ghost online-btn" id="goOnline">Do'stlar bilan online (4 kishi)</button>
+  <p class="onl off" id="onl"><i></i><span></span></p>
   <p class="help" id="help">← → rul, ↑ gaz, ↓ tormoz, Space drift, N nitro, F qurol, R qaytish, P pauza</p>
  </div>
 </div>
@@ -306,6 +311,7 @@ body.gadgets #slots{display:flex}
  <div class="sheet board lb">
   <h2>Online o'yin</h2>
   <p class="sub" id="lbStatus">Serverga ulanmoqda…</p>
+  <p class="onl off" id="lbOnl"><i></i><span></span></p>
   <div id="lbJoin">
    <p class="lbl">Ismingiz</p>
    <input id="lbName" maxlength="16" autocomplete="off">
@@ -1450,23 +1456,32 @@ function myName(){const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;return(l
 const lbStatus=t=>{$('#lbStatus').textContent=t};
 function netSend(o){if(NET.ws&&NET.ws.readyState===1)NET.ws.send(JSON.stringify(o))}
 const carById=id=>cars.find(c=>c.id===id);
-async function netConnect(){
- if(NET.ws&&NET.ws.readyState===1)return true;if(NET.connecting)return false;NET.connecting=true;
- const base=serverBase(),t0=Date.now();let ok=false;lbStatus('Serverga ulanmoqda…');
+function myUid(){const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;if(u&&u.id)return'tg'+u.id;let v=lsGet('tp_uid');if(!v){v='w'+Math.random().toString(36).slice(2,12);lsSet('tp_uid',v)}return v}
+function onlUpd(){const on=NET.online,t=on?`Hozir o'yinda: ${on} kishi`+(NET.playing?` · online jangda: ${NET.playing}`:''):NET.ws&&NET.ws.readyState===1?'':"Online sanagich: server uyg'onmoqda…";
+ for(const el of[$('#onl'),$('#lbOnl')]){if(!el)continue;el.querySelector('span').textContent=t;el.classList.toggle('off',!on)}}
+function netConnect(silent){
+ if(NET.ws&&NET.ws.readyState===1)return Promise.resolve(true);
+ if(!silent)NET.loud=true;
+ if(NET.connP)return NET.connP;
+ NET.loud=!silent;
+ NET.connP=netConnect2().finally(()=>{NET.connP=null});return NET.connP}
+async function netConnect2(){
+ const base=serverBase(),t0=Date.now();let ok=false;if(NET.loud)lbStatus('Serverga ulanmoqda…');
  while(Date.now()-t0<100000){try{const r=await fetch(base+'/?w='+Date.now(),{cache:'no-store'});if(r.ok){ok=true;break}}catch(_){}
-  if($('#lobby').classList.contains('hide'))break;lbStatus(`Server uyg'onmoqda… ${Math.round((Date.now()-t0)/1000)} s (birinchi ulanishda 1 daqiqagacha)`);await new Promise(r=>setTimeout(r,2500))}
- if(!ok){NET.connecting=false;lbStatus("Serverga ulanib bo'lmadi. Internetni yoki server sozlamasini tekshiring.");return false}
+  if(NET.loud)lbStatus(`Server uyg'onmoqda… ${Math.round((Date.now()-t0)/1000)} s (birinchi ulanishda 1 daqiqagacha)`);await new Promise(r=>setTimeout(r,2500))}
+ if(!ok){if(NET.loud)lbStatus("Serverga ulanib bo'lmadi. Internetni yoki server sozlamasini tekshiring.");setTimeout(()=>{if(!document.hidden&&!NET.ws)netConnect(true)},30000);return false}
  return new Promise(res=>{let done=false;const ws=new WebSocket(base.replace(/^http/,'ws')+'/ws');NET.ws=ws;
-  ws.onopen=()=>{done=true;NET.connecting=false;lbStatus('Serverga ulandi');clearInterval(NET.pingT);NET.pingT=setInterval(()=>netSend({t:'ping'}),20000);res(true)};
+  ws.onopen=()=>{done=true;if(NET.loud)lbStatus('Serverga ulandi');ws.send(JSON.stringify({t:'hi',uid:myUid()}));clearInterval(NET.pingT);NET.pingT=setInterval(()=>netSend({t:'ping'}),20000);res(true)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}netMsg(m)};
-  ws.onclose=()=>{NET.connecting=false;if(!done)res(false);netClosed()};ws.onerror=()=>{}})}
-function netClosed(){const was=NET.room;NET.ws=null;NET.room=null;clearInterval(NET.pingT);
+  ws.onclose=()=>{if(!done)res(false);if(NET.ws===ws)netClosed()};ws.onerror=()=>{}})}
+function netClosed(){const was=NET.room;NET.ws=null;NET.room=null;clearInterval(NET.pingT);NET.online=0;onlUpd();setTimeout(()=>{if(!document.hidden&&!NET.ws)netConnect(true)},5000);
  if(NET.inGame){NET.on=false;say("Server bilan aloqa uzildi",1,2.5,'red')}
  if(was){lbStatus("Aloqa uzildi. Qaytadan kiring.");renderLobby()}}
 function netLeave(){netSend({t:'leave'});NET.room=null;NET.inGame=false;NET.on=false;renderLobby()}
 function netMsg(m){
  switch(m.t){
   case 'hello':NET.id=m.id;break;
+  case 'n':NET.online=m.on;NET.playing=m.pl;onlUpd();break;
   case 'joined':NET.room=m.room;lbStatus("Xonaga kirdingiz. Do'stlaringizni chaqiring.");break;
   case 'lobby':NET.room=m.room;NET.host=m.host;NET.players=m.players;NET.cfg=m.cfg;NET.lobbyState=m.state;renderLobby();break;
   case 'err':lbStatus(m.m);break;
@@ -1556,7 +1571,7 @@ $('#lbCfg').onclick=e=>{if(!isHost())return;const b=e.target.closest('button');i
  NET.cfg=c;renderLobby();netSend({t:'cfg',cfg:c})};
 async function openLobby(code){
  audioInit();$('#menu').classList.add('hide');$('#lobby').classList.remove('hide');$('#lbName').value=myName();$('#lbSrv').value=serverBase();renderLobby();
- const ok=await netConnect();if(!ok)return;
+ onlUpd();const ok=await netConnect();if(!ok)return;if(!NET.room)lbStatus('Serverga ulandi');
  if(code&&!NET.room)netSend({t:'join',room:code,name:$('#lbName').value,car:sel.car,paint:sel.paint});
 }
 const meMsg=()=>({name:$('#lbName').value.trim()||myName(),car:sel.car,paint:sel.paint});
@@ -1574,7 +1589,8 @@ $('#lbInvite').onclick=()=>{const link=`https://t.me/${BOT_USER}?startapp=${NET.
  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>lbStatus('Havola nusxalandi: '+link),()=>lbStatus('Havola: '+link))};
 
 refreshMenu();requestAnimationFrame(loop);
-setTimeout(()=>{fetch(serverBase()+'/?wake='+Date.now(),{cache:'no-store'}).catch(()=>{})},2000);
+setTimeout(()=>{onlUpd();netConnect(true)},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!NET.ws)netConnect(true)});
 {const sp=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||qs.get('room');if(sp&&/^[A-Za-z0-9]{4}$/.test(sp))setTimeout(()=>openLobby(sp.toUpperCase()),300)}
 window.TP={get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
  step,startRace,startDrift,startMash,useNitro,fire,setScene,MAPS,get N(){return N},get DS(){return DS},get TX(){return TX},get TZ(){return TZ},get len(){return TLEN}};
