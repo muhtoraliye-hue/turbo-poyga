@@ -214,6 +214,18 @@ body.gadgets #slots{display:flex}
 .onl i{width:9px;height:9px;border-radius:50%;background:#3fd46e;box-shadow:0 0 8px #3fd46e;flex:none}
 .onl.off{color:var(--mute);font-weight:500}.onl.off i{background:#777;box-shadow:none}
 #lbOnl{justify-content:flex-start;margin:-4px 0 8px}
+#rot{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:calc(var(--st) + 20px) 22px calc(var(--sb) + 20px);background:rgba(10,10,14,.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#rot.hide{display:none}
+.rotBox{max-width:340px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.rotBox b{font:28px/1.15 "Russo One",sans-serif;color:#fff}
+.rotBox p{margin:0;font-size:16px;line-height:1.4;color:#e6e6ea}
+.rotBox small{font-size:13px;line-height:1.4;color:var(--mute)}
+.rotBox .ghost{margin-top:8px;width:100%}
+.rotIc{width:120px;height:120px;display:grid;place-items:center;margin-bottom:6px}
+.phone{width:50px;height:88px;border:5px solid #fff;border-radius:13px;position:relative;animation:rotP 2.4s ease-in-out infinite;box-shadow:0 0 22px rgba(232,50,43,.55)}
+.phone::before{content:"";position:absolute;inset:6px 4px 14px;border-radius:4px;background:linear-gradient(135deg,#e8322b,#ff7a1a)}
+.phone::after{content:"";position:absolute;bottom:4px;left:50%;width:14px;height:3px;margin-left:-7px;background:#fff;border-radius:2px}
+@keyframes rotP{0%,18%{transform:rotate(0)}48%,78%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 </style>
 </head>
 <body>
@@ -258,6 +270,13 @@ body.gadgets #slots{display:flex}
  <div class="tb" id="bG" data-k="g"><span>Gaz</span></div>
 </div>
 
+<div id="rot" class="hide"><div class="rotBox">
+ <div class="rotIc"><div class="phone"></div></div>
+ <b>Telefonni yotqizing</b>
+ <p>O'yin yotiq ekranda ancha qulay: yo'l ko'proq ko'rinadi, rul va tugmalar qo'lga qulay joylashadi.</p>
+ <small>Ekran aylanmasa: Boshqaruv markazini oching va 🔒 ekran burilishi qulfini o'chiring.</small>
+ <button class="ghost" id="rotOk">Tik holatda o'ynayveraman</button>
+</div></div>
 <div id="menu" class="ov">
  <div class="sheet board">
   <div class="opts">
@@ -1166,6 +1185,11 @@ for(const pad of pads){
  ['pointerup','pointercancel','lostpointercapture'].forEach(t=>pad.addEventListener(t,e=>{if(ptr.delete(e.pointerId))syncPad()}));
  pad.addEventListener('contextmenu',e=>e.preventDefault())}
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+let rotOn=false,rotOk=false;const rotEl=$('#rot');
+function rotCheck(){const show=isTouch&&!rotOk&&innerHeight>innerWidth*1.05;if(show===rotOn)return;rotOn=show;rotEl.classList.toggle('hide',!show);if(show){ptr.clear();syncPad()}}
+$('#rotOk').onclick=()=>{rotOk=true;rotCheck()};
+addEventListener('resize',()=>setTimeout(rotCheck,60));addEventListener('orientationchange',()=>setTimeout(rotCheck,250));
+setTimeout(rotCheck,0);
 if(isTouch){document.body.classList.add('touch');$('#help').textContent="Chapda rul; o'ngda gaz, tormoz, drift, nitro va qurol."}
 function playerCtl(c){c.ctl.thr=keys.g||tch.g?1:0;c.ctl.brk=keys.b||tch.b?1:0;c.ctl.hb=keys.h||tch.h?1:0;c.ctl.st=((keys.r||tch.r)?1:0)-((keys.l||tch.l)?1:0)}
 function playerActs(){if(nitroReq){nitroReq=false;useNitro(player)}if(fireReq){fireReq=false;if(!player.dead)fire(player)}}
@@ -1268,7 +1292,7 @@ function countdown(dt){race.cd+=dt;const n=3-Math.floor(race.cd);
 function step(dt){
  if(race.mode==='drift'){race.t+=dt;const c=player;playerCtl(c);if(nitroReq){nitroReq=false;useNitro(c)}fireReq=false;
   phys(c,dt);arena(c);grabPickups(c);skids(c);driftScore(c,dt);return}
- if(race.state==='count')countdown(dt);else race.t+=dt;
+ if(race.state==='count'){if(!(rotOn&&!NET.inGame))countdown(dt)}else race.t+=dt;
  const go=race.state!=='count';
  if(race.mode==='mash'){
   if(go){race.left-=dt;if(race.left<=0&&race.state==='run'){endMash();return}playerActs()}else{nitroReq=fireReq=false}
