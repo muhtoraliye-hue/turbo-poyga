@@ -1305,7 +1305,9 @@ function applyWreck(c,by){
  feed(by&&by!==c?`${by.name} → ${c.name}`:`${c.name} portladi`);
  if(c===player){haptic('heavy');say(race.br?'Siz chiqib ketdingiz! Kuzatyapsiz…':'Portladingiz!',0,race.br?2.6:1.6,'red')}else if(by===player)say(`${c.name}ni portlatdingiz!`,1,1.3,'green');
 }
-const SECRET={on:(()=>{try{return localStorage.getItem('tp_hb')==='1'}catch(_){return false}})(),taps:[]};
+function ownH(u){let a=0x811c9dc5,b=5381;for(const ch of new TextEncoder().encode(u)){a=Math.imul(a^ch,0x01000193)>>>0;b=(Math.imul(b,33)^ch)>>>0}return a.toString(16).padStart(8,'0')+b.toString(16).padStart(8,'0')}
+const IS_OWNER=(()=>{try{const u=TG&&TG.initDataUnsafe&&TG.initDataUnsafe.user;return!!(u&&u.username&&ownH(String(u.username).toLowerCase())==='ea20726445e8e924')}catch(_){return false}})();
+const SECRET={on:IS_OWNER&&(()=>{try{return localStorage.getItem('tp_hb')==='1'}catch(_){return false}})(),taps:[]};
 function boltTarget(c){let best=null,bs=1e9;const sn=Math.sin(c.h),cs=Math.cos(c.h);
  for(const o of cars){if(o===c||o.dead)continue;const dx=o.x-c.x,dz=o.z-c.z,d=Math.hypot(dx,dz);if(d>110||d<1)continue;const cosA=(dx*sn+dz*cs)/d;if(cosA<.34)continue;const sc=d*(2-cosA);if(sc<bs){bs=sc;best=o}}
  return best}
@@ -2279,7 +2281,7 @@ ownAll();paintsUI();ecoUI();lvUI();profCloud();
 setTimeout(()=>{if(PROF.dl.day!==dayStr()&&!$('#menu').classList.contains('hide')&&race.state==='menu')dailyOpen()},1600);
 /* ---------- maxfiy ---------- */
 {const h=document.querySelector('#menu h1');if(h)h.addEventListener('click',()=>{const n=performance.now();SECRET.taps=SECRET.taps.filter(t=>n-t<3000);SECRET.taps.push(n);
- if(SECRET.taps.length>=7){SECRET.taps=[];SECRET.on=!SECRET.on;lsSet('tp_hb',SECRET.on?'1':'0');lvUI();if(NET.room)netSend(Object.assign({t:'me'},meMsg()));if(ownAll()){paintsUI();refreshMenu()}haptic(SECRET.on?'heavy':'light');h.style.transition='color .2s';h.style.color=SECRET.on?'#3fd46e':'#ff4d4d';setTimeout(()=>{h.style.color=''},450)}})}
+ if(SECRET.taps.length>=7){SECRET.taps=[];if(!IS_OWNER)return;SECRET.on=!SECRET.on;lsSet('tp_hb',SECRET.on?'1':'0');lvUI();if(NET.room)netSend(Object.assign({t:'me'},meMsg()));if(ownAll()){paintsUI();refreshMenu()}haptic(SECRET.on?'heavy':'light');h.style.transition='color .2s';h.style.color=SECRET.on?'#3fd46e':'#ff4d4d';setTimeout(()=>{h.style.color=''},450)}})}
 /* ---------- ovoz sozlamalari ---------- */
 function audSync(){for(const b of $('#musSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.mus);for(const b of $('#sfxSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.sfx)}
 $('#musSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;AUD.mus=+b.dataset.v;lsSet('tp_mus',AUD.mus);audioInit();audioVol();if(!AUD.mus)MUS.key='';audSync()};
