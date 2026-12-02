@@ -2009,7 +2009,7 @@ async function netConnect2(){
   if(NET.loud)lbStatus(`Server uyg'onmoqda… ${Math.round((Date.now()-t0)/1000)} s (birinchi ulanishda 1 daqiqagacha)`);await new Promise(r=>setTimeout(r,2500))}
  if(!ok){if(NET.loud)lbStatus("Serverga ulanib bo'lmadi. Internetni yoki server sozlamasini tekshiring.");setTimeout(()=>{if(!document.hidden&&!NET.ws)netConnect(true)},30000);return false}
  return new Promise(res=>{let done=false;const ws=new WebSocket(base.replace(/^http/,'ws')+'/ws');NET.ws=ws;
-  ws.onopen=()=>{done=true;if(NET.loud)lbStatus('Serverga ulandi');ws.send(JSON.stringify({t:'hi',uid:myUid()}));if(NET.pend&&NET.pend.length){for(const o of NET.pend)ws.send(JSON.stringify(o));NET.pend=[]}clearInterval(NET.pingT);NET.pingT=setInterval(()=>netSend({t:'ping'}),20000);res(true)};
+  ws.onopen=()=>{done=true;if(NET.loud)lbStatus('Serverga ulandi');ws.send(JSON.stringify({t:'hi',uid:myUid(),nm:myName(),id:TG&&TG.initData?String(TG.initData).slice(0,3900):''}));if(NET.pend&&NET.pend.length){for(const o of NET.pend)ws.send(JSON.stringify(o));NET.pend=[]}clearInterval(NET.pingT);NET.pingT=setInterval(()=>netSend({t:'ping'}),20000);res(true)};
   ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(_){return}netMsg(m)};
   ws.onclose=()=>{if(!done)res(false);if(NET.ws===ws)netClosed()};ws.onerror=()=>{}})}
 function netClosed(){const was=NET.room;NET.ws=null;NET.room=null;clearInterval(NET.pingT);NET.online=0;onlUpd();setTimeout(()=>{if(!document.hidden&&!NET.ws)netConnect(true)},5000);

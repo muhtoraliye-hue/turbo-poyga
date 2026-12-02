@@ -26,15 +26,82 @@ async function kv(cmds) {
   } catch (e) { console.log('KV xato', e.message); return null; }
 }
 function setStats(total, today) { stats.ok = true; stats.total = +total || 0; stats.today = +today || 0; lastKey = ''; pushCount(); }
+// --- Telegram bildirishnomalari (faqat o'yin egasiga) ---
+// Render'da TG_BOT_TOKEN muhit o'zgaruvchisi bo'lishi kerak (BotFather bergan token). Token kodda saqlanmaydi.
+const BOT_TOKEN = process.env.TG_BOT_TOKEN || '', TG_API = process.env.TG_API || 'https://api.telegram.org';
+const GAME_URL = process.env.GAME_URL || 'https://muhtoraliye-hue.github.io/turbo-poyga/';
+const OWNER_H = 'ea20726445e8e924';
+const OLV = [1, 3, 5, 10, 20, 50];
+const note = { chat: null, lvl: 0, lvT: 0, lastT: 0, news: [], newT: null };
+function ownH(u) { let a = 0x811c9dc5, b = 5381; for (const ch of Buffer.from(u, 'utf8')) { a = Math.imul(a ^ ch, 0x01000193) >>> 0; b = (Math.imul(b, 33) ^ ch) >>> 0; } return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0'); }
+function checkInit(initData) {
+  if (!BOT_TOKEN || !initData || typeof initData !== 'string' || initData.length > 4000) return null;
+  try {
+    const p = new URLSearchParams(initData), hash = p.get('hash'); if (!hash) return null; p.delete('hash');
+    const dcs = [...p.entries()].sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0)).map(([k, v]) => k + '=' + v).join('\n');
+    const secret = crypto.createHmac('sha256', 'WebAppData').update(BOT_TOKEN).digest();
+    const calc = crypto.createHmac('sha256', secret).update(dcs).digest('hex');
+    if (calc.length !== hash.length || !crypto.timingSafeEqual(Buffer.from(calc), Buffer.from(hash))) return null;
+    return JSON.parse(p.get('user') || 'null');
+  } catch (_) { return null; }
+}
+async function tgSend(text, button) {
+  if (!BOT_TOKEN || !note.chat) return false;
+  const body = { chat_id: note.chat, text, disable_web_page_preview: true };
+  if (button) body.reply_markup = { inline_keyboard: [[{ text: "🏎 O'yinga kirish", web_app: { url: GAME_URL } }]] };
+  try {
+    const r = await fetch(TG_API + '/bot' + BOT_TOKEN + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) console.log('TG xato', r.status); return r.ok;
+  } catch (e) { console.log('TG xato', e.message); return false; }
+}
+function ownerOnline() { for (const c of clients) if (c.isOwner && !c.closed) return true; return false; }
+function othersOnline() { const ids = new Set(); for (const c of clients) if (!c.closed && !c.isOwner) ids.add(c.uid || 'c' + c.id); return ids.size; }
+function onlineNotify() {
+  if (!note.chat || ownerOnline()) return;
+  const n = othersOnline(), lv = OLV.filter(x => n >= x).pop() || 0, now = Date.now();
+  if (now - note.lvT > 3600e3) note.lvl = 0;
+  if (lv > note.lvl && now - note.lastT > 10 * 60e3) {
+    note.lvl = lv; note.lvT = now; note.lastT = now;
+    tgSend(`🔥 Hozir Turbo Poyga'da ${n} kishi o'ynayapti! Sen ham kir 👇`, true);
+  }
+}
+function newPlayerNote(name) {
+  if (!note.chat) return;
+  note.news.push(String(name || 'Mehmon').replace(/[<>]/g, '').slice(0, 16));
+  if (note.newT) return;
+  note.newT = setTimeout(() => {
+    const L = note.news.splice(0), more = L.length > 8 ? ` va yana ${L.length - 8} kishi` : '';
+    note.newT = null; if (!L.length) return;
+    tgSend(`🆕 Yangi o'yinchilar (+${L.length}): ${L.slice(0, 8).join(', ')}${more}.` + (stats.ok ? ` Jami: ${stats.total} kishi.` : ''), false);
+  }, 15 * 60e3);
+}
+async function dailySummary(d) {
+  if (!note.chat) return;
+  const y = new Date(Date.parse(d + 'T00:00:00Z') - 86400e3).toISOString().slice(0, 10);
+  const res = await kv([['SET', 'tp:sum:' + y, '1', 'NX', 'EX', '259200'], ['SCARD', 'tp:day:' + y], ['SCARD', 'tp:users']]);
+  if (!res || res[0].result !== 'OK') return;
+  tgSend(`📊 Kecha (${y}) Turbo Poyga'da ${+res[1].result || 0} kishi o'ynadi. Jami o'yinchilar: ${+res[2].result || 0}.`, true);
+}
+(async () => { const r = await kv([['GET', 'tp:owner']]); if (r && r[0] && r[0].result) note.chat = +r[0].result || null; })();
+function ownerCheck(cl, initData) {
+  const u = checkInit(initData); if (!u || !u.id) return;
+  cl.tgId = u.id;
+  if (u.username && ownH(String(u.username).toLowerCase()) === OWNER_H) {
+    cl.isOwner = true;
+    if (note.chat !== u.id) { note.chat = u.id; kv([['SET', 'tp:owner', String(u.id)]]); tgSend("✅ Turbo Poyga bildirishnomalari yoqildi. O'yinda odamlar ko'paysa, shu yerga xabar keladi.", false); }
+  }
+}
 // --- do'st taklifi ---
 async function hello(cl) {
   const h = uh(cl.uid), code = h.slice(0, 12), d = dayKey(); cl.refCode = code;
   let isNew = false, refs = 0, pend = 0;
   if (stats.day !== d) { stats.day = d; seenToday.clear(); }
+  if (note.chat && note.sumDay !== d) { note.sumDay = d; dailySummary(d); }
   const res = await kv([['SADD', 'tp:users', h], ['SADD', 'tp:day:' + d, h], ['EXPIRE', 'tp:day:' + d, '259200'], ['SCARD', 'tp:users'], ['SCARD', 'tp:day:' + d],
     ['HGET', 'tp:refcnt', code], ['GET', 'tp:refpend:' + code], ['DEL', 'tp:refpend:' + code]]);
   if (res) { isNew = +res[0].result === 1; setStats(res[3].result, res[4].result); refs = +res[5].result || 0; pend = +res[6].result || 0; }
   cl.isNew = isNew;
+  if (isNew && !cl.isOwner) newPlayerNote(cl.nm);
   send(cl, { t: 'me', ref: code, isNew: isNew ? 1 : 0, refs });
   if (pend > 0) send(cl, { t: 'refok', n: pend });
 }
@@ -61,6 +128,7 @@ function pushCount() {
     countTimer = null; const m = countMsg(), key = m.on + ':' + m.pl;
     if (key + ':' + (m.td || 0) + ':' + (m.all || 0) === lastKey) return; lastKey = key + ':' + (m.td || 0) + ':' + (m.all || 0);
     const f = frame(JSON.stringify(m)); for (const c of clients) rawSend(c, f);
+    onlineNotify();
   }, 400);
 }
 
@@ -239,7 +307,7 @@ function onMsg(cl, s) {
   const r = cl.room;
   switch (m.t) {
     case 'ping': send(cl, { t: 'pong', at: m.at }); break;
-    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); if (cl.uid) hello(cl); break;
+    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); cl.nm = typeof m.nm === 'string' ? m.nm.slice(0, 16) : ''; if (m.id) ownerCheck(cl, m.id); send(cl, countMsg()); pushCount(); if (cl.uid) hello(cl); break;
     case 'ref': refUse(cl, m); break;
     case 'create': {
       leave(cl);
