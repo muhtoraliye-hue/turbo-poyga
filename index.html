@@ -1240,7 +1240,7 @@ function playerActs(){if(nitroReq){nitroReq=false;useNitro(player)}if(fireReq){f
 
 /* ---------- sound ---------- */
 let AC=null,eng=null,noiseBuf=null,SFX=null,MUSB=null,MASTER=null;
-const SFXG=[0,.5,1],MUSG=[0,.2,.38];
+const SFXG=[0,.5,1],MUSG=[0,.6,1.1];
 const lsG0=k=>{try{return localStorage.getItem(k)}catch(_){return null}},AUD={mus:+(lsG0('tp_mus')||1),sfx:+(lsG0('tp_sfx')||1)};
 function audioVol(){if(!AC)return;const t=AC.currentTime;MASTER.gain.setTargetAtTime(muted?0:1,t,.05);SFX.gain.setTargetAtTime(SFXG[AUD.sfx]||0,t,.05);MUSB.gain.setTargetAtTime(MUSG[AUD.mus]||0,t,.3)}
 function audioInit(){if(AC){if(AC.state==='suspended')AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)();
@@ -1293,14 +1293,14 @@ function musPlay(k){if(MUS.key===k)return;MUS.key=k;const S=SONGS[k]||SONGS.menu
 function vEnv(t,a,d,v,o,dest){const g=AC.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d);o.connect(g);g.connect(dest||MUSB);return g}
 function mOsc(type,f,t,a,d,v,lp){const o=AC.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);let src=o;if(lp){const fl=AC.createBiquadFilter();fl.type='lowpass';fl.frequency.value=lp;o.connect(fl);src=fl}vEnv(t,a,d,v,src);o.start(t);o.stop(t+a+d+.05)}
 function mNoise(t,d,v,hp,bp){if(!noiseBuf)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter();s.buffer=noiseBuf;f.type=bp?'bandpass':'highpass';f.frequency.value=hp;if(bp)f.Q.value=1;s.connect(f);vEnv(t,.003,d,v,f);s.start(t,Math.random()*.5);s.stop(t+d+.05)}
-function mKick(t,v){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);vEnv(t,.004,.28,v,o);o.start(t);o.stop(t+.35)}
+function mKick(t,v){const o=AC.createOscillator();o.type='sine';o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(50,t+.16);vEnv(t,.004,.26,v,o);o.start(t);o.stop(t+.35);mNoise(t,.02,v*.35,2500,1)}
 function musStep(S,i,t){const bar=Math.floor(i/16)%S.prog.length,st=i%16,cyc=Math.floor(i/64)%2,deg=S.prog[bar],spb=60/S.bpm,s16=spb/4,ch=[0,2,4].map(x=>degNote(S,deg+x,0)),St=S.st;
  // pad
  if(st===0){const pv=St==='bells'?.05:St==='drive'||St==='synth'?.035:.04,len=s16*16;
   for(const n of ch){mOsc(St==='bells'||St==='chill'?'sine':'sawtooth',midiF(n),t,.25,len,pv,St==='bells'||St==='chill'?0:900);if(St!=='bells')mOsc('sawtooth',midiF(n)*1.006,t,.3,len,pv*.6,800)}}
  // bass
  const bassHits=St==='drive'?[0,3,6,8,11,14]:St==='synth'?[0,2,4,6,8,10,12,14]:St==='bells'||St==='chill'?[0,8]:St==='tropic'?[0,3,8,11]:[0,6,8,14];
- if(bassHits.includes(st))mOsc(St==='synth'?'sawtooth':'triangle',midiF(degNote(S,deg,-2)),t,.01,s16*(St==='bells'||St==='chill'?6:2),St==='chill'?.16:.2,St==='synth'?500:0);
+ if(bassHits.includes(st))mOsc('sawtooth',midiF(degNote(S,deg,-1)),t,.01,s16*(St==='bells'||St==='chill'?6:2),St==='chill'?.09:.11,St==='synth'?700:550);
  // arpeggio
  const arpEvery=St==='chill'?4:2;
  if(st%arpEvery===0){const n=ch[(st/arpEvery)%3]+12;
@@ -1322,7 +1322,9 @@ function musTick(){if(!AC||!MUSB)return;if(muted||!AUD.mus){MUS.key='';return}
  const k=musWant();if(k!==MUS.key)musPlay(k);const S=MUS.song;if(!S)return;
  const s16=60/S.bpm/4;if(MUS.next<AC.currentTime-.5)MUS.next=AC.currentTime+.05;
  while(MUS.next<AC.currentTime+.25){musStep(S,MUS.step,MUS.next);MUS.step++;MUS.next+=s16}}
-addEventListener('pointerdown',()=>{audioInit()},{once:false,passive:true});
+function audioUnlock(){audioInit();if(!AC)return;if(AC.state!=='running')AC.resume();
+ if(!AC._unl){try{const b=AC.createBuffer(1,1,22050),s=AC.createBufferSource();s.buffer=b;s.connect(AC.destination);s.start(0);AC._unl=1}catch(_){}}}
+for(const ev of['touchend','click','keydown','pointerup'])addEventListener(ev,audioUnlock,{passive:true});
 let lastThump=0;
 function thump(v){if(v>8)haptic('medium');shake=Math.max(shake,Math.min(.6,v*.03));if(!AC||muted||performance.now()-lastThump<180)return;lastThump=performance.now();tone(120,40,.2,'triangle',Math.min(.25,v*.015))}
 
