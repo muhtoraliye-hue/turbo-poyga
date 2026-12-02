@@ -98,13 +98,97 @@ function onData(cl, d) {
 
 const clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, n);
 function lobbyOf(r) {
-  return { t: 'lobby', room: r.code, host: r.host, state: r.state, cfg: r.cfg,
+  return { t: 'lobby', room: r.code, host: r.host, state: r.state, cfg: r.cfg, pub: r.pub ? 1 : 0, auto: r.pub ? Math.max(0, Math.ceil((r.autoAt - Date.now()) / 1000)) : 0,
     players: [...r.members.values()].map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint })) };
 }
 function broadcast(r, obj, except) { const buf = frame(JSON.stringify(obj)); for (const c of r.members.values()) if (c !== except) rawSend(c, buf); }
 function newCode() {
   const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   for (;;) { let s = ''; for (let i = 0; i < 4; i++) s += A[(Math.random() * A.length) | 0]; if (!rooms.has(s)) return s; }
+}
+function startRoom(r) {
+  const humans = [...r.members.values()];
+  r.state = 'play';
+  const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, bot: 0 }));
+  const total = r.cfg.bots === 0 ? humans.length : (r.cfg.mode === 'mash' ? 5 : 4);
+  const used = new Set(humans.map(c => c.car));
+  const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
+  for (let k = 0; roster.length < total; k++) roster.push({ id: 'b' + k, name: BOT_NAMES[k], car: free[k % free.length], paint: null, bot: 1 });
+  broadcast(r, { t: 'start', seed: (Math.random() * 1e9) | 0, cfg: r.cfg, roster, host: r.host, pub: r.pub ? 1 : 0 });
+  pushCount();
+}
+// --- tez o'yin: ochiq xonalar ---
+const QWAIT = 20000, QFULL = 3000, RACE_MAPS = 5, MASH_MAPS = 2;
+function quick(cl, m) {
+  const mode = m.mode === 'mash' ? 'mash' : 'race';
+  const cur = cl.room;
+  if (cur && cur.pub && cur.state === 'lobby' && cur.cfg.mode === mode) { setMe(cl, m); broadcast(cur, lobbyOf(cur)); return; }
+  let r = null;
+  for (const x of rooms.values()) if (x.pub && x.state === 'lobby' && x.cfg.mode === mode && x.members.size < MAX_PLAYERS && (!r || x.members.size > r.members.size)) r = x;
+  leave(cl);
+  if (!r) {
+    r = { code: newCode(), host: cl.id, members: new Map(), state: 'lobby', pub: true, autoAt: Date.now() + QWAIT,
+      cfg: { mode, map: Math.floor(Math.random() * (mode === 'mash' ? MASH_MAPS : RACE_MAPS)), laps: 2, gad: 1, dur: 180, diff: 1, bots: 1 } };
+    rooms.set(r.code, r);
+  }
+  join(cl, r, m);
+  if (r.members.size >= MAX_PLAYERS) { r.autoAt = Math.min(r.autoAt, Date.now() + QFULL); broadcast(r, lobbyOf(r)); }
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const r of rooms.values()) if (r.pub && r.state === 'lobby' && r.members.size && now >= r.autoAt) startRoom(r);
+}, 500);
+// --- reyting ---
+const uh = uid => crypto.createHash('sha256').update('turbo:' + uid).digest('hex').slice(0, 24);
+function weekKey() { const d = new Date(Date.now() + 5 * 3600e3); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); }
+function boardKey(b, map) { return b === 'lap' ? 'tp:lap:m' + map : b === 'kills' ? 'tp:kills:w' + weekKey() : b === 'drift' ? 'tp:drift' : null; }
+const lowWins = b => b === 'lap';
+const topCache = new Map();
+async function rec(cl, m) {
+  if (!cl.uid || !KV_URL) return;
+  const now = Date.now(); if (!cl.recW || now - cl.recW > 60000) { cl.recW = now; cl.recN = 0; } if (++cl.recN > 20) return;
+  const b = m.kind, map = Number.isInteger(m.map) && m.map >= 0 && m.map < 16 ? m.map : 0, v = Math.round(+m.v);
+  if (!isFinite(v)) return;
+  if (b === 'lap' && (v < 15000 || v > 900000)) return;
+  if (b === 'kills' && (v < 1 || v > 60)) return;
+  if (b === 'drift' && (v < 100 || v > 5e7)) return;
+  const key = boardKey(b, map); if (!key) return;
+  const h = uh(cl.uid), name = clean(m.name, 16) || cl.name || 'Mehmon';
+  let nb = false;
+  if (b === 'kills') {
+    const res = await kv([['ZINCRBY', key, String(v), h], ['EXPIRE', key, String(40 * 86400)], ['HSET', 'tp:names', h, name], ['ZREVRANK', key, h]]);
+    if (!res) return; nb = true;
+    send(cl, { t: 'recok', kind: b, map, rank: (+res[3].result) + 1, best: +res[0].result, nb });
+  } else {
+    const cur = await kv([['ZSCORE', key, h]]); if (!cur) return;
+    const old = cur[0].result == null ? null : +cur[0].result;
+    nb = old == null || (lowWins(b) ? v < old : v > old);
+    const cmds = [['HSET', 'tp:names', h, name]]; if (nb) cmds.push(['ZADD', key, String(v), h]);
+    cmds.push([lowWins(b) ? 'ZRANK' : 'ZREVRANK', key, h]);
+    const res = await kv(cmds); if (!res) return;
+    send(cl, { t: 'recok', kind: b, map, rank: (+res[res.length - 1].result) + 1, best: nb ? v : old, nb });
+  }
+  topCache.delete(key);
+}
+async function top(cl, m) {
+  const b = ['lap', 'kills', 'drift'].includes(m.b) ? m.b : 'lap', map = Number.isInteger(m.map) && m.map >= 0 && m.map < 16 ? m.map : 0;
+  const out = { t: 'top', b, map, rows: [], me: null };
+  if (!KV_URL) { out.off = 1; return send(cl, out); }
+  const key = boardKey(b, map); let c = topCache.get(key);
+  if (!c || Date.now() - c.at > 20000) {
+    const res = await kv([lowWins(b) ? ['ZRANGE', key, '0', '9', 'WITHSCORES'] : ['ZRANGE', key, '0', '9', 'REV', 'WITHSCORES']]);
+    if (!res || !Array.isArray(res[0].result)) { out.off = 1; return send(cl, out); }
+    const flat = res[0].result, ids = [], sc = [];
+    for (let i = 0; i < flat.length; i += 2) { ids.push(flat[i]); sc.push(+flat[i + 1]); }
+    let names = [];
+    if (ids.length) { const nr = await kv([['HMGET', 'tp:names', ...ids]]); names = nr && Array.isArray(nr[0].result) ? nr[0].result : []; }
+    c = { at: Date.now(), rows: ids.map((id, i) => [names[i] || 'Mehmon', sc[i], id]) }; topCache.set(key, c);
+  }
+  const h = cl.uid ? uh(cl.uid) : null;
+  out.rows = c.rows.map(r => [r[0], r[1], r[2] === h ? 1 : 0]);
+  if (h) { const res = await kv([['ZSCORE', key, h], [lowWins(b) ? 'ZRANK' : 'ZREVRANK', key, h]]); if (res && res[0].result != null) out.me = { score: +res[0].result, rank: (+res[1].result) + 1 }; }
+  if (b === 'kills') out.week = weekKey();
+  send(cl, out);
 }
 function setMe(cl, m) {
   if (m.name != null) cl.name = clean(m.name, 16) || 'Mehmon';
@@ -148,7 +232,7 @@ function onMsg(cl, s) {
       leave(cl); join(cl, room, m); break;
     }
     case 'me': if (r) { setMe(cl, m); broadcast(r, lobbyOf(r)); } break;
-    case 'cfg': if (r && r.host === cl.id && r.state === 'lobby' && m.cfg) {
+    case 'cfg': if (r && !r.pub && r.host === cl.id && r.state === 'lobby' && m.cfg) {
       const c = m.cfg, o = r.cfg;
       if (c.mode === 'race' || c.mode === 'mash') o.mode = c.mode;
       if (Number.isInteger(c.map) && c.map >= 0 && c.map < 16) o.map = c.map;
@@ -159,19 +243,15 @@ function onMsg(cl, s) {
       if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       broadcast(r, lobbyOf(r));
     } break;
-    case 'start': if (r && r.host === cl.id && r.state === 'lobby') {
-      const humans = [...r.members.values()];
-      if (r.cfg.bots === 0 && r.cfg.mode === 'mash' && humans.length < 2) return send(cl, { t: 'err', m: "Botsiz Motormash uchun kamida 2 o'yinchi kerak" });
-      r.state = 'play';
-      const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, bot: 0 }));
-      const total = r.cfg.bots === 0 ? humans.length : (r.cfg.mode === 'mash' ? 5 : 4);
-      const used = new Set(humans.map(c => c.car));
-      const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
-      for (let k = 0; roster.length < total; k++) roster.push({ id: 'b' + k, name: BOT_NAMES[k], car: free[k % free.length], paint: null, bot: 1 });
-      broadcast(r, { t: 'start', seed: (Math.random() * 1e9) | 0, cfg: r.cfg, roster, host: r.host });
-      pushCount();
+    case 'start': if (r && !r.pub && r.host === cl.id && r.state === 'lobby') {
+      if (r.cfg.bots === 0 && r.cfg.mode === 'mash' && r.members.size < 2) return send(cl, { t: 'err', m: "Botsiz Motormash uchun kamida 2 o'yinchi kerak" });
+      startRoom(r);
     } break;
-    case 'back': if (r && r.host === cl.id) { r.state = 'lobby'; broadcast(r, { t: 'back' }); broadcast(r, lobbyOf(r)); pushCount(); } break;
+    case 'quick': quick(cl, m); break;
+    case 'go': if (r && r.pub && r.state === 'lobby') { r.autoAt = Math.min(r.autoAt, Date.now() + 1500); broadcast(r, lobbyOf(r)); } break;
+    case 'rec': rec(cl, m); break;
+    case 'top': top(cl, m); break;
+    case 'back': if (r && !r.pub && r.host === cl.id) { r.state = 'lobby'; broadcast(r, { t: 'back' }); broadcast(r, lobbyOf(r)); pushCount(); } break;
     case 'leave': leave(cl); send(cl, { t: 'out' }); pushCount(); break;
     case 's': case 'e': if (r && r.state === 'play') broadcast(r, m.t === 's' ? { t: 's', c: m.c } : Object.assign(m, { from: cl.id }), cl); break;
   }
