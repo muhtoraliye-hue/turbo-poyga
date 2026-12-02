@@ -26,6 +26,26 @@ async function kv(cmds) {
   } catch (e) { console.log('KV xato', e.message); return null; }
 }
 function setStats(total, today) { stats.ok = true; stats.total = +total || 0; stats.today = +today || 0; lastKey = ''; pushCount(); }
+// --- do'st taklifi ---
+async function hello(cl) {
+  const h = uh(cl.uid), code = h.slice(0, 12), d = dayKey(); cl.refCode = code;
+  let isNew = false, refs = 0, pend = 0;
+  if (stats.day !== d) { stats.day = d; seenToday.clear(); }
+  const res = await kv([['SADD', 'tp:users', h], ['SADD', 'tp:day:' + d, h], ['EXPIRE', 'tp:day:' + d, '259200'], ['SCARD', 'tp:users'], ['SCARD', 'tp:day:' + d],
+    ['HGET', 'tp:refcnt', code], ['GET', 'tp:refpend:' + code], ['DEL', 'tp:refpend:' + code]]);
+  if (res) { isNew = +res[0].result === 1; setStats(res[3].result, res[4].result); refs = +res[5].result || 0; pend = +res[6].result || 0; }
+  cl.isNew = isNew;
+  send(cl, { t: 'me', ref: code, isNew: isNew ? 1 : 0, refs });
+  if (pend > 0) send(cl, { t: 'refok', n: pend });
+}
+async function refUse(cl, m) {
+  const from = String(m.from || '');
+  if (!cl.isNew || !/^[0-9a-f]{12}$/.test(from) || from === cl.refCode) return;
+  cl.isNew = false;
+  await kv([['HINCRBY', 'tp:refcnt', from, '1']]);
+  let online = null; for (const c of clients) if (c.refCode === from && !c.closed) { online = c; break; }
+  if (online) send(online, { t: 'refok', n: 1 }); else await kv([['INCR', 'tp:refpend:' + from], ['EXPIRE', 'tp:refpend:' + from, String(90 * 86400)]]);
+}
 async function track(uid) {
   const d = dayKey(); if (stats.day !== d) { stats.day = d; seenToday.clear(); }
   const h = crypto.createHash('sha256').update('turbo:' + uid).digest('hex').slice(0, 24);
@@ -99,7 +119,7 @@ function onData(cl, d) {
 const clean = (s, n) => String(s == null ? '' : s).replace(/[<>]/g, '').slice(0, n);
 function lobbyOf(r) {
   return { t: 'lobby', room: r.code, host: r.host, state: r.state, cfg: r.cfg, pub: r.pub ? 1 : 0, auto: r.pub ? Math.max(0, Math.ceil((r.autoAt - Date.now()) / 1000)) : 0,
-    players: [...r.members.values()].map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint })) };
+    players: [...r.members.values()].map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '' })) };
 }
 function broadcast(r, obj, except) { const buf = frame(JSON.stringify(obj)); for (const c of r.members.values()) if (c !== except) rawSend(c, buf); }
 function newCode() {
@@ -109,7 +129,7 @@ function newCode() {
 function startRoom(r) {
   const humans = [...r.members.values()];
   r.state = 'play';
-  const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, bot: 0 }));
+  const roster = humans.map(c => ({ id: c.id, name: c.name, car: c.car, paint: c.paint, fl: c.fl || '', gl: c.gl || '', bot: 0 }));
   const total = r.cfg.bots === 0 ? humans.length : (r.cfg.mode === 'mash' ? 5 : 4);
   const used = new Set(humans.map(c => c.car));
   const free = [...Array(CAR_COUNT).keys()].filter(i => !used.has(i)).sort(() => Math.random() - .5);
@@ -194,6 +214,8 @@ function setMe(cl, m) {
   if (m.name != null) cl.name = clean(m.name, 16) || 'Mehmon';
   if (Number.isInteger(m.car) && m.car >= 0 && m.car < CAR_COUNT) cl.car = m.car;
   if (typeof m.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.paint)) cl.paint = m.paint;
+  if (typeof m.fl === 'string' && /^[a-z]{0,8}$/.test(m.fl)) cl.fl = m.fl;
+  if (typeof m.gl === 'string' && /^[a-z]{0,8}$/.test(m.gl)) cl.gl = m.gl;
 }
 function join(cl, r, m) {
   setMe(cl, m); cl.room = r; r.members.set(cl.id, cl);
@@ -216,7 +238,8 @@ function onMsg(cl, s) {
   const r = cl.room;
   switch (m.t) {
     case 'ping': send(cl, { t: 'pong', at: m.at }); break;
-    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); if (cl.uid) track(cl.uid); break;
+    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); send(cl, countMsg()); pushCount(); if (cl.uid) hello(cl); break;
+    case 'ref': refUse(cl, m); break;
     case 'create': {
       leave(cl);
       const room = { code: newCode(), host: cl.id, members: new Map(), state: 'lobby',
