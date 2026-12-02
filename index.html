@@ -1889,7 +1889,7 @@ const QPOOL={race3:{t:'3 ta poygani tugating',g:3,ev:'raceFin',r:80},win1:{t:"Po
 const PROF=Object.assign({c:0,own:{p:[],f:['blue'],g:[]},eq:{f:'blue',g:''},dl:{day:'',st:0},q:{day:'',l:[]},refUsed:0,t:0},(()=>{try{return JSON.parse(lsGet('tp_prof')||'null')||{}}catch(_){return{}}})());
 let profCT=null;
 function profSave(){PROF.t=Date.now();const j=JSON.stringify(PROF);lsSet('tp_prof',j);clearTimeout(profCT);profCT=setTimeout(()=>{if(TG&&TG.CloudStorage&&TGv('6.9'))tgTry(()=>TG.CloudStorage.setItem('prof',j,()=>{}))},1500)}
-function profCloud(){if(!(TG&&TG.CloudStorage&&TGv('6.9')))return;tgTry(()=>TG.CloudStorage.getItem('prof',(e,v)=>{if(e||!v)return;try{const o=JSON.parse(v);if(o&&(o.t||0)>(PROF.t||0)){Object.assign(PROF,o);lsSet('tp_prof',JSON.stringify(PROF));ecoUI();paintsUI();refreshMenu()}}catch(_){}}))}
+function profCloud(){if(!(TG&&TG.CloudStorage&&TGv('6.9')))return;tgTry(()=>TG.CloudStorage.getItem('prof',(e,v)=>{if(e||!v)return;try{const o=JSON.parse(v);if(o&&(o.t||0)>(PROF.t||0)){Object.assign(PROF,o);lsSet('tp_prof',JSON.stringify(PROF));ownAll();ecoUI();paintsUI();refreshMenu()}}catch(_){}}))}
 const dayStr=(o=0)=>{const d=new Date(Date.now()+o*864e5);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let toastT=null;function toast(t){const el=$('#toast');el.textContent=t;el.classList.remove('hide');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.add('hide'),2600)}
 function addCoins(n,why,msgT){n=Math.round(n);if(n<=0)return;PROF.c+=n;profSave();ecoUI();if(msgT)toast(msgT);else if(race.state!=='menu'&&why)feed(`+${n} 🪙 ${why}`)}
@@ -1949,11 +1949,12 @@ function invUI(){$('#invN').textContent=NET.myRef?`Siz taklif qilgan do'stlar: $
 $('#mInv').onclick=()=>{$('#menu').classList.add('hide');$('#invite').classList.remove('hide');invUI();if(!NET.myRef)netConnect(true)};
 $('#invSend').onclick=()=>shareText("🏎 Men Turbo Poyga o'ynayapman — Telegram ichidagi 3D poyga va jang o'yini! Shu havola orqali kirsang, sovg'a 🪙150 olasan 👇");
 $('#invClose').onclick=()=>{$('#invite').classList.add('hide');$('#menu').classList.remove('hide')};
-paintsUI();ecoUI();profCloud();
+function ownAll(){if(!SECRET.on)return false;let ch=false;const add=(arr,ids)=>{for(const id of ids)if(!arr.includes(id)){arr.push(id);ch=true}};add(PROF.own.p,PREM.map(p=>p.id));add(PROF.own.f,Object.keys(FLAMES));add(PROF.own.g,Object.keys(GLOWS));if(ch)profSave();return ch}
+ownAll();paintsUI();ecoUI();profCloud();
 setTimeout(()=>{if(PROF.dl.day!==dayStr()&&!$('#menu').classList.contains('hide')&&race.state==='menu')dailyOpen()},1600);
 /* ---------- maxfiy ---------- */
 {const h=document.querySelector('#menu h1');if(h)h.addEventListener('click',()=>{const n=performance.now();SECRET.taps=SECRET.taps.filter(t=>n-t<3000);SECRET.taps.push(n);
- if(SECRET.taps.length>=7){SECRET.taps=[];SECRET.on=!SECRET.on;lsSet('tp_hb',SECRET.on?'1':'0');haptic(SECRET.on?'heavy':'light');h.style.transition='color .2s';h.style.color=SECRET.on?'#3fd46e':'#ff4d4d';setTimeout(()=>{h.style.color=''},450)}})}
+ if(SECRET.taps.length>=7){SECRET.taps=[];SECRET.on=!SECRET.on;lsSet('tp_hb',SECRET.on?'1':'0');if(ownAll()){paintsUI();refreshMenu()}haptic(SECRET.on?'heavy':'light');h.style.transition='color .2s';h.style.color=SECRET.on?'#3fd46e':'#ff4d4d';setTimeout(()=>{h.style.color=''},450)}})}
 /* ---------- ovoz sozlamalari ---------- */
 function audSync(){for(const b of $('#musSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.mus);for(const b of $('#sfxSeg').children)b.classList.toggle('on',+b.dataset.v===AUD.sfx)}
 $('#musSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;AUD.mus=+b.dataset.v;lsSet('tp_mus',AUD.mus);audioInit();audioVol();if(!AUD.mus)MUS.key='';audSync()};
@@ -1981,7 +1982,7 @@ refreshMenu();requestAnimationFrame(loop);
 setTimeout(()=>{onlUpd();netConnect(true)},1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!NET.ws)netConnect(true)});
 {const sp=(TG&&TG.initDataUnsafe&&TG.initDataUnsafe.start_param)||qs.get('room');if(sp&&/^[A-Za-z0-9]{4}$/.test(sp))setTimeout(()=>openLobby(sp.toUpperCase()),300)}
-window.TP={get PROF(){return PROF},qEv:(...a)=>qEv(...a),SECRET,_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
+window.TP={get PROF(){return PROF},ownAll:()=>ownAll(),qEv:(...a)=>qEv(...a),SECRET,_aud:{TRK,get muted(){return muted},get AC(){return AC},set AC(v){AC=v},audioInit,audioVol,musPlay,musStep,MUS,AUD,get MUSB(){return MUSB},get SFX(){return SFX},MUSG,SFXG,get eng(){return eng}},recSend:(...a)=>recSend(...a),get EL(){return EL},get RAMP(){return RAMP},get TUN(){return TUN},get WATER(){return WATER},get BND(){return BND},get MOUNDS(){return MOUNDS},waterDist,groundAt,MASH,MAPS,setMash,gadAdd,gadSel,gadCycle,fireAt:(c,t)=>{c.gads=[];gadAdd(c,'missile');c.fcd=0;const o=pickTarget;pickTarget=()=>t;fire(c);pickTarget=o},NET,carById,openLobby,netSend,race,sel,get cars(){return cars},get player(){return player},get pickups(){return pickups},get projs(){return projs},get mines(){return mines},
  step,startRace,startDrift,startMash,useNitro,fire,setScene,MAPS,get N(){return N},get DS(){return DS},get TX(){return TX},get TZ(){return TZ},get len(){return TLEN}};
 })();
 </script>
