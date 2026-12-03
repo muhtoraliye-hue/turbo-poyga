@@ -1897,10 +1897,12 @@ function copInit(){for(const c of cars){c.cop=false;c.catches=0;c.caughtT=null;c
  k.cop=true;k.copF=3;k.caughtT=0;COP.first=k;COP.ui='';const S=[];for(let x=-BND.hx*.85;x<=BND.hx*.85;x+=28)for(let z=-BND.hz*.85;z<=BND.hz*.85;z+=28)if(!inObst(x,z,5))S.push([x,z]);COP.spots=S.length?S:[[0,0]]}
 function copScore(c){return(!c.cop?1000:0)+(c===COP.first?0:(c.caughtT||0))+(c.catches|0)*15}
 function siren(){beep(960,.12);setTimeout(()=>beep(720,.12),150);setTimeout(()=>beep(960,.12),300)}
-function copTouch(A,B){const K=A.cop?A:B,R=A.cop?B:A;if(R.cop||R.remote||R.dead||K.copF>0||race.state!=='run')return;const t=+race.t.toFixed(1);copCatch(R,K,t);if(NET.inGame)netSend({t:'e',k:'cop',v:R.id,b:K.id,ct:t})}
+function copTouch(A,B){const K=A.cop?A:B,R=A.cop?B:A;if(R.cop||R.dead||K.dead||K.copF>0||race.state!=='run'||(R.remote&&K.remote))return;const t=+race.t.toFixed(1);copCatch(R,K,t);if(NET.inGame)netSend({t:'e',k:'cop',v:R.id,b:K.id,ct:t})}
 function copCatch(R,K,t){if(!R||R.cop)return;R.cop=true;R.caughtT=t;R.copF=1.5;R.runP=null;if(K)K.catches=(K.catches|0)+1;sparkAt(R.x,1.2,R.z,14);feed(`🚓 ${K?K.name:'?'} → ${R.name} ushlandi`);
  if(R===player){say('🚓 Ushlandingiz! Endi siz politsiyasiz',1,2.2,'red');haptic('heavy');siren()}else if(K===player){say(`🚓 ${R.name} ushlandi! +1`,1,1.6,'green');haptic('medium');siren()}else if(nearCam(R.x,R.z,70))siren()}
 function copTick(dt){if(!isCop())return;const blink=(clock*4|0)%2?'red':'cyan';for(const c of cars){if(c.cop){c.glow=blink;if(c.remote&&c.copF>0&&race.state==='run')c.copF-=dt;if(!c.remote&&race.state==='run'){c.copNt=(c.copNt||0)+dt;if(c.copNt>=12){c.copNt=0;if(c.nc<NMAX)c.nc++}}}}
+ if(race.state==='run')for(const K of cars){if(!K.cop||K.dead||K.copF>0)continue;for(const R of cars){if(R.cop||R.dead||(R.remote&&K.remote)||Math.abs(R.x-K.x)>6||Math.abs(R.z-K.z)>6)continue;
+  let md=9;for(const oa of[-1.15,1.15])for(const ob of[-1.15,1.15])md=Math.min(md,Math.hypot(K.x+Math.sin(K.h)*oa-R.x-Math.sin(R.h)*ob,K.z+Math.cos(K.h)*oa-R.z-Math.cos(R.h)*ob));if(md<2.5)copTouch(K,R)}}
  if(race.state==='run'&&cars.length>1&&!cars.some(c=>!c.cop)){endMash();return true}}
 function copAI(c,dt,pk,pd,gx,gz){
  if(c.cop){let b=null,bd=1e9;for(const o of cars){if(o.cop||o.dead)continue;const d=Math.hypot(o.x-c.x,o.z-c.z)*(o===player?.9:1);if(d<bd){bd=d;b=o}}
