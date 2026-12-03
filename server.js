@@ -65,14 +65,14 @@ function onlineNotify() {
     tgSend(`🔥 Hozir Turbo Poyga'da ${n} kishi o'ynayapti! Sen ham kir 👇`, true);
   }
 }
-function newPlayerNote(name) {
+function newPlayerNote(name, cl) {
   if (!note.chat) return;
-  note.news.push(String(name || 'Mehmon').replace(/[<>]/g, '').slice(0, 16));
+  note.news.push(String(name || 'Mehmon').replace(/[<>]/g, '').slice(0, 16) + (cl && cl.tgId ? (cl.tgUser ? ' @' + cl.tgUser : '') + ' /ban_' + cl.tgId : ''));
   if (note.newT) return;
   note.newT = setTimeout(() => {
     const L = note.news.splice(0), more = L.length > 8 ? ` va yana ${L.length - 8} kishi` : '';
     note.newT = null; if (!L.length) return;
-    tgSend(`🆕 Yangi o'yinchilar (+${L.length}): ${L.slice(0, 8).join(', ')}${more}.` + (stats.ok ? ` Jami: ${stats.total} kishi.` : ''), false);
+    tgSend(`🆕 Yangi o'yinchilar (+${L.length}):\n${L.slice(0, 8).join('\n')}${more}.` + (stats.ok ? ` Jami: ${stats.total} kishi.` : ''), false);
   }, 15 * 60e3);
 }
 async function dailySummary(d) {
@@ -85,12 +85,90 @@ async function dailySummary(d) {
 (async () => { const r = await kv([['GET', 'tp:owner']]); if (r && r[0] && r[0].result) note.chat = +r[0].result || null; })();
 function ownerCheck(cl, initData) {
   const u = checkInit(initData); if (!u || !u.id) return;
-  cl.tgId = u.id;
+  cl.tgId = u.id; cl.tgUser = u.username ? String(u.username).slice(0, 32) : ''; cl.tgName = String(u.first_name || '').slice(0, 24);
+  tgRemember(cl);
   if (u.username && ownH(String(u.username).toLowerCase()) === OWNER_H) {
     cl.isOwner = true;
     if (note.chat !== u.id) { note.chat = u.id; kv([['SET', 'tp:owner', String(u.id)]]); tgSend("✅ Turbo Poyga bildirishnomalari yoqildi. O'yinda odamlar ko'paysa, shu yerga xabar keladi.", false); }
   }
 }
+// --- bloklash: egasi botga /ban yozadi, bloklangan odam o'yinga kira olmaydi ---
+const bans = new Set(), banU = new Set(), seenTg = new Set();
+(async () => { const r = await kv([['SMEMBERS', 'tp:ban'], ['SMEMBERS', 'tp:banu']]); if (r) { for (const x of r[0].result || []) bans.add(String(x)); for (const x of (r[1] && r[1].result) || []) banU.add(String(x)); } })();
+const uidH = uid => crypto.createHash('sha256').update('ban:' + uid).digest('hex').slice(0, 20);
+function isBanned(cl) { if (cl.isOwner) return false; return (cl.tgId && bans.has(String(cl.tgId))) || (cl.uid && banU.has(uidH(cl.uid))); }
+function banKick(cl) { send(cl, { t: 'ban' }); setTimeout(() => drop(cl), 400); }
+function tgLabel(id, nm, un) { return (nm || 'Nomsiz') + (un ? ' @' + un : '') + ' (' + id + ')'; }
+function tgRemember(cl) {
+  const id = String(cl.tgId), k = id + '|' + (cl.tgUser || '') + '|' + (cl.uid || ''); if (seenTg.has(k)) return; seenTg.add(k);
+  const cmds = [['HSET', 'tp:tgn', id, JSON.stringify({ n: cl.nm || cl.tgName || '', u: cl.tgUser || '', d: cl.uid ? uidH(cl.uid) : '' })]];
+  if (cl.tgUser) cmds.push(['HSET', 'tp:tgu', cl.tgUser.toLowerCase(), id]);
+  kv(cmds);
+}
+async function tgFind(arg) {
+  arg = String(arg || '').trim().replace(/^@/, '');
+  let id = /^\d{3,15}$/.test(arg) ? arg : null;
+  if (!id && /^[A-Za-z0-9_]{3,32}$/.test(arg)) { const r = await kv([['HGET', 'tp:tgu', arg.toLowerCase()]]); id = r && r[0] && r[0].result ? String(r[0].result) : null; }
+  if (!id) return null;
+  const r = await kv([['HGET', 'tp:tgn', id]]); let info = {}; try { info = JSON.parse((r && r[0] && r[0].result) || '{}') || {}; } catch (_) {}
+  return { id, n: info.n || '', u: info.u || '', d: info.d || '' };
+}
+async function doBan(arg) {
+  const t = await tgFind(arg); if (!t) return "❓ Bunday o'yinchi topilmadi. U kamida bir marta o'yinga kirgan bo'lishi kerak. Ro'yxat: /players";
+  if (String(t.id) === String(note.chat)) return "🙂 O'zingizni bloklay olmaysiz.";
+  bans.add(t.id); if (t.d) banU.add(t.d);
+  const cmds = [['SADD', 'tp:ban', t.id]]; if (t.d) cmds.push(['SADD', 'tp:banu', t.d]); await kv(cmds);
+  let n = 0; for (const c of clients) if (!c.closed && isBanned(c)) { banKick(c); n++; }
+  return `🚫 Bloklandi: ${tgLabel(t.id, t.n, t.u)}` + (n ? ` — hozir o'yindan chiqarildi.` : '') + `\nBlokdan chiqarish: /unban_${t.id}`;
+}
+async function doUnban(arg) {
+  const t = await tgFind(arg); if (!t || !bans.has(t.id)) return "❓ Bu odam bloklanganlar ro'yxatida yo'q. Ro'yxat: /bans";
+  bans.delete(t.id); if (t.d) banU.delete(t.d);
+  const cmds = [['SREM', 'tp:ban', t.id]]; if (t.d) cmds.push(['SREM', 'tp:banu', t.d]); await kv(cmds);
+  return `✅ Blokdan chiqarildi: ${tgLabel(t.id, t.n, t.u)}`;
+}
+async function listBans() {
+  if (!bans.size) return "Bloklangan odam yo'q.";
+  const ids = [...bans].slice(0, 40), r = await kv([['HMGET', 'tp:tgn', ...ids]]), L = [];
+  ids.forEach((id, i) => { let o = {}; try { o = JSON.parse((r && r[0] && r[0].result && r[0].result[i]) || '{}') || {}; } catch (_) {} L.push(`• ${o.n || 'Nomsiz'}${o.u ? ' @' + o.u : ''} — /unban_${id}`); });
+  return `🚫 Bloklanganlar (${bans.size}):\n` + L.join('\n');
+}
+function listPlayers() {
+  const L = [], seen = new Set();
+  for (const c of clients) { if (c.closed || c.isOwner || !c.tgId || seen.has(c.tgId)) continue; seen.add(c.tgId); L.push(`• ${c.nm || c.tgName || 'Nomsiz'}${c.tgUser ? ' @' + c.tgUser : ''} — /ban_${c.tgId}`); }
+  return L.length ? `🟢 Hozir o'yinda (${L.length}):\n` + L.slice(0, 40).join('\n') : "Hozir o'yinda hech kim yo'q (sizdan boshqa).";
+}
+const HELP = "🛠 Boshqaruv buyruqlari:\n/players — hozir o'yindagilar\n/ban @username — bloklash\n/unban @username — blokdan chiqarish\n/bans — bloklanganlar ro'yxati\n\nYangi o'yinchilar haqidagi xabarda /ban_... ni bossangiz ham bloklanadi.";
+async function botCommand(msg) {
+  const t = String(msg.text || '').trim(), m = t.match(/^\/([a-z]+)(?:_(\d+))?(?:@\w+)?\s*(.*)$/i); if (!m) return;
+  const cmd = m[1].toLowerCase(), arg = m[2] || m[3];
+  let out = null;
+  if (cmd === 'ban') out = arg ? await doBan(arg) : 'Kimni? Masalan: /ban @username';
+  else if (cmd === 'unban') out = arg ? await doUnban(arg) : 'Kimni? Masalan: /unban @username';
+  else if (cmd === 'bans') out = await listBans();
+  else if (cmd === 'players') out = listPlayers();
+  else if (cmd === 'help' || cmd === 'admin') out = HELP;
+  if (out) tgSend(out, false);
+}
+const BOOT_T = Math.floor(Date.now() / 1000) - 30;
+let updOff = 0;
+async function pollBot() {
+  if (!BOT_TOKEN) return;
+  let wait = 1000;
+  try {
+    const r = await fetch(TG_API + '/bot' + BOT_TOKEN + '/getUpdates', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ offset: updOff, timeout: 50, allowed_updates: ['message'] }) });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.ok) wait = r.status === 409 ? 30000 : 15000;
+    else for (const u of j.result || []) {
+      updOff = Math.max(updOff, u.update_id + 1);
+      const msg = u.message; if (!msg || !msg.from || !msg.text || msg.date < BOOT_T) continue;
+      const own = note.chat && msg.chat && msg.chat.id === note.chat && msg.from.username && ownH(String(msg.from.username).toLowerCase()) === OWNER_H;
+      if (own) botCommand(msg).catch(e => console.log('bot buyruq xato', e.message));
+    }
+  } catch (e) { wait = 15000; }
+  setTimeout(pollBot, wait);
+}
+setTimeout(pollBot, 3000);
 // --- do'st taklifi ---
 async function hello(cl) {
   const h = uh(cl.uid), code = h.slice(0, 12), d = dayKey(); cl.refCode = code;
@@ -101,7 +179,7 @@ async function hello(cl) {
     ['HGET', 'tp:refcnt', code], ['GET', 'tp:refpend:' + code], ['DEL', 'tp:refpend:' + code]]);
   if (res) { isNew = +res[0].result === 1; setStats(res[3].result, res[4].result); refs = +res[5].result || 0; pend = +res[6].result || 0; }
   cl.isNew = isNew;
-  if (isNew && !cl.isOwner) newPlayerNote(cl.nm);
+  if (isNew && !cl.isOwner) newPlayerNote(cl.nm, cl);
   send(cl, { t: 'me', ref: code, isNew: isNew ? 1 : 0, refs });
   if (pend > 0) send(cl, { t: 'refok', n: pend });
 }
@@ -309,7 +387,7 @@ function onMsg(cl, s) {
   const r = cl.room;
   switch (m.t) {
     case 'ping': send(cl, { t: 'pong', at: m.at }); break;
-    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); cl.nm = typeof m.nm === 'string' ? m.nm.slice(0, 16) : ''; if (m.id) ownerCheck(cl, m.id); send(cl, countMsg()); pushCount(); if (cl.uid) hello(cl); break;
+    case 'hi': cl.uid = String(m.uid || '').slice(0, 40); cl.nm = typeof m.nm === 'string' ? m.nm.slice(0, 16) : ''; if (m.id) ownerCheck(cl, m.id); if (isBanned(cl)) { banKick(cl); break; } send(cl, countMsg()); pushCount(); if (cl.uid) hello(cl); break;
     case 'ref': refUse(cl, m); break;
     case 'create': {
       leave(cl);
