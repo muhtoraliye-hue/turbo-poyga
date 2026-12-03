@@ -93,10 +93,14 @@ function ownerCheck(cl, initData) {
   }
 }
 // --- bloklash: egasi botga /ban yozadi, bloklangan odam o'yinga kira olmaydi ---
-const bans = new Set(), banU = new Set(), seenTg = new Set();
-(async () => { const r = await kv([['SMEMBERS', 'tp:ban'], ['SMEMBERS', 'tp:banu']]); if (r) { for (const x of r[0].result || []) bans.add(String(x)); for (const x of (r[1] && r[1].result) || []) banU.add(String(x)); } })();
+const bans = new Set(), banU = new Set(), banN = new Set(), seenTg = new Set();
+(async () => { const r = await kv([['SMEMBERS', 'tp:ban'], ['SMEMBERS', 'tp:banu'], ['SMEMBERS', 'tp:bann']]); if (r) { for (const x of r[0].result || []) bans.add(String(x)); for (const x of (r[1] && r[1].result) || []) banU.add(String(x)); for (const x of (r[2] && r[2].result) || []) banN.add(String(x)); } })();
 const uidH = uid => crypto.createHash('sha256').update('ban:' + uid).digest('hex').slice(0, 20);
-function isBanned(cl) { if (cl.isOwner) return false; return (cl.tgId && bans.has(String(cl.tgId))) || (cl.uid && banU.has(uidH(cl.uid))); }
+function isBanned(cl) {
+  if (cl.isOwner) return false;
+  if (cl.tgId && cl.tgUser && banN.has(cl.tgUser.toLowerCase()) && !bans.has(String(cl.tgId))) { bans.add(String(cl.tgId)); const c = [['SADD', 'tp:ban', String(cl.tgId)]]; if (cl.uid) { banU.add(uidH(cl.uid)); c.push(['SADD', 'tp:banu', uidH(cl.uid)]); } kv(c); }
+  return (cl.tgId && bans.has(String(cl.tgId))) || (cl.uid && banU.has(uidH(cl.uid))) || (cl.tgUser && banN.has(cl.tgUser.toLowerCase()));
+}
 function banKick(cl) { send(cl, { t: 'ban' }); setTimeout(() => drop(cl), 400); }
 function tgLabel(id, nm, un) { return (nm || 'Nomsiz') + (un ? ' @' + un : '') + ' (' + id + ')'; }
 function tgRemember(cl) {
@@ -114,7 +118,14 @@ async function tgFind(arg) {
   return { id, n: info.n || '', u: info.u || '', d: info.d || '' };
 }
 async function doBan(arg) {
-  const t = await tgFind(arg); if (!t) return "❓ Bunday o'yinchi topilmadi. U kamida bir marta o'yinga kirgan bo'lishi kerak. Ro'yxat: /players";
+  const t = await tgFind(arg), un = String(arg || '').trim().replace(/^@/, '').toLowerCase();
+  if (!t) {
+    if (!/^[a-z0-9_]{4,32}$/.test(un)) return "❓ Username noto'g'ri. Masalan: /ban @username";
+    if (ownH(un) === OWNER_H) return "🙂 O'zingizni bloklay olmaysiz.";
+    banN.add(un); await kv([['SADD', 'tp:bann', un]]);
+    let n = 0; for (const c of clients) if (!c.closed && isBanned(c)) { banKick(c); n++; }
+    return `🚫 Bloklandi: @${un}` + (n ? " — hozir o'yindan chiqarildi." : " — o'yinni ochishi bilan \"Siz bloklangansiz\" chiqadi.") + `\nBlokdan chiqarish: /unban ${un}`;
+  }
   if (String(t.id) === String(note.chat)) return "🙂 O'zingizni bloklay olmaysiz.";
   bans.add(t.id); if (t.d) banU.add(t.d);
   const cmds = [['SADD', 'tp:ban', t.id]]; if (t.d) cmds.push(['SADD', 'tp:banu', t.d]); await kv(cmds);
@@ -122,16 +133,22 @@ async function doBan(arg) {
   return `🚫 Bloklandi: ${tgLabel(t.id, t.n, t.u)}` + (n ? ` — hozir o'yindan chiqarildi.` : '') + `\nBlokdan chiqarish: /unban_${t.id}`;
 }
 async function doUnban(arg) {
-  const t = await tgFind(arg); if (!t || !bans.has(t.id)) return "❓ Bu odam bloklanganlar ro'yxatida yo'q. Ro'yxat: /bans";
+  const t = await tgFind(arg), un = String(arg || '').trim().replace(/^@/, '').toLowerCase();
+  const hadN = banN.delete(un) || (t && t.u && banN.delete(t.u.toLowerCase()));
+  if (hadN) await kv([['SREM', 'tp:bann', un], ['SREM', 'tp:bann', t && t.u ? t.u.toLowerCase() : un]]);
+  if (!t || !bans.has(t.id)) return hadN ? `✅ Blokdan chiqarildi: @${t && t.u ? t.u : un}` : "❓ Bu odam bloklanganlar ro'yxatida yo'q. Ro'yxat: /bans";
   bans.delete(t.id); if (t.d) banU.delete(t.d);
   const cmds = [['SREM', 'tp:ban', t.id]]; if (t.d) cmds.push(['SREM', 'tp:banu', t.d]); await kv(cmds);
   return `✅ Blokdan chiqarildi: ${tgLabel(t.id, t.n, t.u)}`;
 }
 async function listBans() {
-  if (!bans.size) return "Bloklangan odam yo'q.";
+  if (!bans.size && !banN.size) return "Bloklangan odam yo'q.";
+  if (!bans.size) return `🚫 Bloklanganlar (${banN.size}):\n` + [...banN].slice(0, 40).map(u => `• @${u} — /unban ${u}`).join('\n');
   const ids = [...bans].slice(0, 40), r = await kv([['HMGET', 'tp:tgn', ...ids]]), L = [];
   ids.forEach((id, i) => { let o = {}; try { o = JSON.parse((r && r[0] && r[0].result && r[0].result[i]) || '{}') || {}; } catch (_) {} L.push(`• ${o.n || 'Nomsiz'}${o.u ? ' @' + o.u : ''} — /unban_${id}`); });
-  return `🚫 Bloklanganlar (${bans.size}):\n` + L.join('\n');
+  const known = new Set(L.join(' ').toLowerCase().match(/@[a-z0-9_]+/g) || []);
+  for (const u of banN) if (!known.has('@' + u)) L.push(`• @${u} — /unban ${u}`);
+  return `🚫 Bloklanganlar (${L.length}):\n` + L.join('\n');
 }
 function listPlayers() {
   const L = [], seen = new Set();
