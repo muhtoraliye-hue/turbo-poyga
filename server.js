@@ -133,6 +133,7 @@ function pushCount() {
 }
 
 const server = http.createServer((req, res) => {
+  if (req.url === '/ping') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }); res.end('ok'); return; }
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
   res.end('Turbo Poyga server ishlayapti. Hozir o\'yinda: ' + onlineCount() + ' kishi, online jangda: ' + playingCount() + ', xonalar: ' + rooms.size +
     (stats.ok ? '. Bugun kirganlar: ' + stats.today + ', jami: ' + stats.total : '. Jami sanagich ulanmagan'));
@@ -335,7 +336,7 @@ function onMsg(cl, s) {
       if ([0, 1, 2].includes(c.diff)) o.diff = c.diff;
       if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       if ([0, 1, 2, 3].includes(c.wx)) o.wx = c.wx;
-      if (c.br === 0 || c.br === 1 || c.br === 2) o.br = c.br;
+      if (c.br === 0 || c.br === 1 || c.br === 2 || c.br === 3) o.br = c.br;
       broadcast(r, lobbyOf(r));
     } break;
     case 'start': if (r && !r.pub && r.host === cl.id && r.state === 'lobby') {
@@ -360,3 +361,11 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, () => console.log('Turbo Poyga server port ' + PORT));
+
+/* ---------- uyg'oq turish: Render tekin tarifi 15 daqiqa jimlikdan keyin uxlaydi,
+   shuning uchun server har 10 daqiqada o'z manziliga /ping yuboradi. O'chirish: KEEP_AWAKE=0 ---------- */
+const SELF_URL = (process.env.RENDER_EXTERNAL_URL || (process.env.RENDER ? 'https://abrorvchch-turbo.onrender.com' : '')).replace(/\/$/, '');
+if (SELF_URL && process.env.KEEP_AWAKE !== '0') {
+  setInterval(() => { fetch(SELF_URL + '/ping', { cache: 'no-store' }).catch(() => {}); }, 10 * 60 * 1000);
+  console.log('Uyg\'oq turish yoqildi: ' + SELF_URL + '/ping');
+}
