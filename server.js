@@ -431,7 +431,7 @@ function onMsg(cl, s) {
       if ([0, 1, 2].includes(c.diff)) o.diff = c.diff;
       if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       if ([0, 1, 2, 3].includes(c.wx)) o.wx = c.wx;
-      if (Number.isInteger(c.br) && c.br >= 0 && c.br <= 4) o.br = c.br;
+      if (Number.isInteger(c.br) && c.br >= 0 && c.br <= 5) o.br = c.br;
       broadcast(r, lobbyOf(r));
     } break;
     case 'start': if (r && !r.pub && r.host === cl.id && r.state === 'lobby') {
