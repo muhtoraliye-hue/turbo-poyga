@@ -380,7 +380,7 @@ function setMe(cl, m) {
   if (typeof m.paint === 'string' && /^#[0-9a-fA-F]{6}$/.test(m.paint)) cl.paint = m.paint;
   if (typeof m.fl === 'string' && /^[a-z]{0,8}$/.test(m.fl)) cl.fl = m.fl;
   if (typeof m.gl === 'string' && /^[a-z]{0,8}$/.test(m.gl)) cl.gl = m.gl;
-  if (typeof m.cs === 'string' && /^[a-z]{0,8}\.[a-z]{0,8}\.[a-z]{0,8}$/.test(m.cs)) cl.cs = m.cs;
+  if (typeof m.cs === 'string' && /^[a-z]{0,8}(\.[a-z]{0,8}){2,3}$/.test(m.cs)) cl.cs = m.cs;
   if (Number.isInteger(m.lv) && m.lv >= 1 && (m.lv <= 50 || m.lv === 99)) cl.lv = m.lv;
 }
 function join(cl, r, m) {
@@ -431,7 +431,7 @@ function onMsg(cl, s) {
       if ([0, 1, 2].includes(c.diff)) o.diff = c.diff;
       if (c.bots === 0 || c.bots === 1) o.bots = c.bots;
       if ([0, 1, 2, 3].includes(c.wx)) o.wx = c.wx;
-      if (c.br === 0 || c.br === 1 || c.br === 2 || c.br === 3) o.br = c.br;
+      if (Number.isInteger(c.br) && c.br >= 0 && c.br <= 4) o.br = c.br;
       broadcast(r, lobbyOf(r));
     } break;
     case 'start': if (r && !r.pub && r.host === cl.id && r.state === 'lobby') {
